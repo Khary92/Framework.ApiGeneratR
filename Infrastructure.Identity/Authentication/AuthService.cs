@@ -14,7 +14,7 @@ public class AuthService(IPasswordHasher passwordHasher) : IAuthService
         new()
         {
             Id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-            UserName = "admin",
+            UserName = "Han",
             PasswordHash = passwordHasher.Hash("password")
         },
 

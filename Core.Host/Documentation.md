@@ -1,151 +1,150 @@
 # API Documentation
 
-Auto-generated documentation for the available endpoints. Total endpoints: 7
+Auto-generated. Endpoints: 7 · Events: 4
 
-## Endpoints Overview
+## Endpoints
 
-| Auth Policy | Route | Command/Record | Type |
-| --- | --- | --- | --- |
-| User | ChangePasswordCommand | Record |
-| User | CreateUserCommand | Record |
-| User | SendMessageCommand | Record |
-| User | GetAllUsersQuery | Record |
-| User | GetMessagesForUserQuery | Record |
-| User | GetMyUserIdQuery | Record |
-| AllowAnonymous | LoginQuery | Record |
-
----
-
-## Request Definitions
+| Policy | Kind | Route | Request | Returns |
+| --- | --- | --- | --- | --- |
+| User | Command | `change-password` | [ChangePasswordCommand](#changepasswordcommand) | `Api.Definitions.Dto.CommandResponse` |
+| User | Command | `create-user` | [CreateUserCommand](#createusercommand) | `Api.Definitions.Dto.CommandResponse` |
+| User | Command | `send-message` | [SendMessageCommand](#sendmessagecommand) | `Api.Definitions.Dto.CommandResponse` |
+| User | Query | `get-users` | [GetAllUsersQuery](#getallusersquery) | `System.Collections.Generic.List<Api.Definitions.Dto.UserDto>` |
+| User | Query | `get-messages-for-user` | [GetMessagesForUserQuery](#getmessagesforuserquery) | `Api.Definitions.Dto.MessagesWrapper` |
+| User | Query | `get-own-user-id` | [GetMyUserIdQuery](#getmyuseridquery) | `Api.Definitions.Dto.UserIdDto` |
+| AllowAnonymous | Query | `login` | [LoginQuery](#loginquery) | `Api.Definitions.Requests.Queries.LoginResponse` |
 
 ### ChangePasswordCommand
 
-Full Type: `global::Api.Definitions.Requests.Commands.ChangePasswordCommand` 
+Command · Route `change-password` · Policy `User`  
+Type `Api.Definitions.Requests.Commands.ChangePasswordCommand`  
+Returns `Api.Definitions.Dto.CommandResponse`
 
 ```csharp
-            // Structure of ChangePasswordCommand
-            public string OldPassword { get; }
-            public string NewPassword { get; }
-            public System.Guid IdentityId { get; }
+public string OldPassword { get; init; }
+public string NewPassword { get; init; }
+public System.Guid IdentityId { get; init; }
 ```
 
 ### CreateUserCommand
 
-Full Type: `global::Api.Definitions.Requests.Commands.CreateUserCommand` 
+Command · Route `create-user` · Policy `User`  
+Type `Api.Definitions.Requests.Commands.CreateUserCommand`  
+Returns `Api.Definitions.Dto.CommandResponse`
 
 ```csharp
-            // Structure of CreateUserCommand
-            public string LoginName { get; }
-            public string InitialPassword { get; }
-            public string FirstName { get; }
-            public string LastName { get; }
+public string LoginName { get; init; }
+public string InitialPassword { get; init; }
+public string FirstName { get; init; }
+public string LastName { get; init; }
 ```
 
 ### SendMessageCommand
 
-Full Type: `global::Api.Definitions.Requests.Commands.SendMessageCommand` 
+Command · Route `send-message` · Policy `User`  
+Type `Api.Definitions.Requests.Commands.SendMessageCommand`  
+Returns `Api.Definitions.Dto.CommandResponse`
 
 ```csharp
-            // Structure of SendMessageCommand
-            public string Message { get; }
-            public System.Guid TargetUserId { get; }
-            public System.Guid IdentityId { get; }
+public string Message { get; init; }
+public System.Guid TargetUserId { get; init; }
+public System.Guid IdentityId { get; init; }
 ```
 
 ### GetAllUsersQuery
 
-Full Type: `global::Api.Definitions.Requests.Queries.GetAllUsersQuery` 
+Query · Route `get-users` · Policy `User`  
+Type `Api.Definitions.Requests.Queries.GetAllUsersQuery`  
+Returns `System.Collections.Generic.List<Api.Definitions.Dto.UserDto>`
 
-```csharp
-            // Structure of GetAllUsersQuery
-```
+_No properties._
 
 ### GetMessagesForUserQuery
 
-Full Type: `global::Api.Definitions.Requests.Queries.GetMessagesForUserQuery` 
+Query · Route `get-messages-for-user` · Policy `User`  
+Type `Api.Definitions.Requests.Queries.GetMessagesForUserQuery`  
+Returns `Api.Definitions.Dto.MessagesWrapper`
 
 ```csharp
-            // Structure of GetMessagesForUserQuery
-            public System.Guid UserId { get; }
-            public System.Guid IdentityId { get; }
+public System.Guid UserId { get; init; }
+public System.Guid IdentityId { get; init; }
 ```
 
 ### GetMyUserIdQuery
 
-Full Type: `global::Api.Definitions.Requests.Queries.GetMyUserIdQuery` 
+Query · Route `get-own-user-id` · Policy `User`  
+Type `Api.Definitions.Requests.Queries.GetMyUserIdQuery`  
+Returns `Api.Definitions.Dto.UserIdDto`
 
 ```csharp
-            // Structure of GetMyUserIdQuery
-            public System.Guid IdentityId { get; }
+public System.Guid IdentityId { get; init; }
 ```
 
 ### LoginQuery
 
-Full Type: `global::Api.Definitions.Requests.Queries.LoginQuery` 
+Query · Route `login` · Policy `AllowAnonymous`  
+Type `Api.Definitions.Requests.Queries.LoginQuery`  
+Returns `Api.Definitions.Requests.Queries.LoginResponse`
 
 ```csharp
-            // Structure of LoginQuery
-            public string Email { get; }
-            public string Password { get; }
+public string Email { get; init; }
+public string Password { get; init; }
 ```
 
 ---
 
-# Event Documentation
+## Events
 
-Auto-generated documentation for the distributed events. Total events: 4
+| Event | Deserialization key |
+| --- | --- |
+| [MessageReceivedEvent](#messagereceivedevent) | `message-received` |
+| [UserCreatedEvent](#usercreatedevent) | `user-created` |
+| [UserDeletedEvent](#userdeletedevent) | `user-deleted` |
+| [UserUpdatedEvent](#userupdatedevent) | `user-updated` |
 
 ### MessageReceivedEvent
 
-Full Type: `global::Api.Definitions.Events.Message.MessageReceivedEvent` 
-
-Deserialization reference: `message-received` 
+Key `message-received`  
+Type `Api.Definitions.Events.Message.MessageReceivedEvent`
 
 ```csharp
-            // Structure of MessageReceivedEvent
-            public System.Guid Id { get; }
-            public string ConversationId { get; }
-            public System.Guid OriginUserId { get; }
-            public string Text { get; }
-            public System.DateTime TimeStamp { get; }
+public System.Guid Id { get; }
+public string ConversationId { get; }
+public System.Guid OriginUserId { get; }
+public string Text { get; }
+public System.DateTime TimeStamp { get; }
 ```
 
 ### UserCreatedEvent
 
-Full Type: `global::Api.Definitions.Events.User.UserCreatedEvent` 
-
-Deserialization reference: `user-created` 
+Key `user-created`  
+Type `Api.Definitions.Events.User.UserCreatedEvent`
 
 ```csharp
-            // Structure of UserCreatedEvent
-            public System.Guid Id { get; }
-            public string LoginName { get; }
-            public string FirstName { get; }
-            public string LastName { get; }
+public System.Guid Id { get; }
+public string LoginName { get; }
+public string FirstName { get; }
+public string LastName { get; }
 ```
 
 ### UserDeletedEvent
 
-Full Type: `global::Api.Definitions.Events.User.UserDeletedEvent` 
-
-Deserialization reference: `user-deleted` 
+Key `user-deleted`  
+Type `Api.Definitions.Events.User.UserDeletedEvent`
 
 ```csharp
-            // Structure of UserDeletedEvent
-            public System.Guid Id { get; }
+public System.Guid Id { get; }
 ```
 
 ### UserUpdatedEvent
 
-Full Type: `global::Api.Definitions.Events.User.UserUpdatedEvent` 
-
-Deserialization reference: `user-updated` 
+Key `user-updated`  
+Type `Api.Definitions.Events.User.UserUpdatedEvent`
 
 ```csharp
-            // Structure of UserUpdatedEvent
-            public System.Guid Id { get; }
-            public string LoginName { get; }
-            public string FirstName { get; }
-            public string LastName { get; }
+public System.Guid Id { get; }
+public string LoginName { get; }
+public string FirstName { get; }
+public string LastName { get; }
 ```
 

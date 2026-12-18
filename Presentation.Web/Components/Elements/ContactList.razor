@@ -67,11 +67,10 @@
             : Contacts.Where(u => u.FullName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
                                   u.LoginName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase));
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         UserService.OnCollectionChanged += RefreshAsync;
         MessageService.OnMessageReceived += Refresh;
-        await UserService.InitializeAsync();
     }
 
     private Task RefreshAsync() => InvokeAsync(StateHasChanged);
