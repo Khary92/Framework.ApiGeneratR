@@ -76,9 +76,11 @@ public static class Program
             })
             .AddJwtBearer(options => { options.TokenValidationParameters = tokenValidationParameters; });
 
+        // Every auth profile from .globalconfig needs a policy with the same name.
         builder.Services.AddAuthorization(options =>
         {
             options.AddPolicy("User", policy => policy.RequireRole("user"));
+            options.AddPolicy("Admin", policy => policy.RequireRole("admin"));
         });
 
         builder.Logging.AddSimpleConsole(options =>
@@ -87,8 +89,6 @@ public static class Program
             options.TimestampFormat = "HH:mm:ss ";
             options.IncludeScopes = false;
         });
-
-        builder.Services.AddAuthorization();
 
         var app = builder.Build();
 

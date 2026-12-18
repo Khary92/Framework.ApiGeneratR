@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Immutable;
 using ApiGeneratR.Helpers;
+using ApiGeneratR.Helpers.Extractors.Api;
+using ApiGeneratR.Helpers.Extractors.Client;
 using ApiGeneratR.Mapper;
 using Microsoft.CodeAnalysis;
 
@@ -65,11 +67,11 @@ public class ClientGenerator : IIncrementalGenerator
 
     private static void ExecuteApiContainerGeneration(SourceProductionContext ctx,
         ImmutableArray<RequestData> requestData,
-        string? projectNamespace, ImmutableArray<EventSourceData> eventData, GlobalOptions options)
+        string? projectNamespace, ImmutableArray<EventData> eventData, GlobalOptions options)
     {
         if (requestData.IsDefaultOrEmpty || eventData.IsDefaultOrEmpty ||
             projectNamespace != options.DefinitionsProject) return;
-        
+
         // API container
         ctx.CreateApiContainer(projectNamespace);
         ctx.CreateClientApiExtensions(requestData, projectNamespace);
@@ -87,8 +89,8 @@ public class ClientGenerator : IIncrementalGenerator
 
         // EventBus
         ctx.CreateEventBusWithInterfaces(projectNamespace, options);
-        
+
         //Documentation
-        ctx.CreateStaticServices(projectNamespace, eventData, requestData, options);
+        ctx.CreateDocumentation(projectNamespace, eventData, requestData);
     }
 }

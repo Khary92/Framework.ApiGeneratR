@@ -4,7 +4,7 @@ using ApiGeneratR.Mapper;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace ApiGeneratR.Helpers;
+namespace ApiGeneratR.Helpers.Extractors.Client;
 
 public static class ConsumerApiSymbolExtensions
 {
@@ -24,12 +24,10 @@ public static class ConsumerApiSymbolExtensions
                     var @namespace = symbol.ContainingNamespace?.ToDisplayString() ?? "UnknownNamespace";
 
                     if (attribute.ConstructorArguments.Length == 0)
-                    {
                         return new ApiConsumerData(
                             [],
                             @namespace,
                             symbol.Name);
-                    }
 
                     var arg = attribute.ConstructorArguments[0];
 

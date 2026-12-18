@@ -8,27 +8,28 @@ namespace Presentation.Web.State.Login;
 public partial class LoginService : ILoginService
 {
     public bool IsUserLoggedIn { get; private set; }
-    private Guid _userId = Guid.Empty;
+    public Guid CurrentUserId { get; private set; } = Guid.Empty;
 
-    public bool IsCurrentUser(Guid userId) => userId == _userId;
+    public bool IsCurrentUser(Guid userId) => userId == CurrentUserId;
 
     public async Task Login(string token)
     {
-        IsUserLoggedIn = true;
-
         SetToken(token);
         await EventReceiver.ConnectAsync(SocketUris.WebSocketUri, CancellationToken.None);
+
         var userIdDto = await Queries.SendAsync(new GetMyUserIdQuery());
-        _userId = userIdDto.UserId;
+        CurrentUserId = userIdDto.UserId;
+        IsUserLoggedIn = true;
+
         await EventPublisher.PublishAsync(new UserLoggedInEvent());
     }
 
     public async Task Logout()
     {
         IsUserLoggedIn = false;
+        CurrentUserId = Guid.Empty;
 
         SetToken(string.Empty);
-        _userId = Guid.Empty;
         await EventReceiver.DisposeAsync();
         await EventPublisher.PublishAsync(new UserLoggedOutEvent());
     }

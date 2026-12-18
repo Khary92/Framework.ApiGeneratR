@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 namespace ApiGeneratR.Mapper;
 
 public record RequestData(
+    string Namespace,
     string Route,
     string AuthPolicy,
     bool RequestHasIdentityId,
@@ -10,5 +11,5 @@ public record RequestData(
     string RequestShortName,
     string RequestFullName,
     string ReturnValueFullName,
-    ImmutableArray<string> Members,
-    string DataStructureType);
+    string DataStructureType,
+    ImmutableArray<FieldData> Properties);

@@ -1,0 +1,10 @@
+<div class="bubble-row @(Message.IsOwnMessage ? "own" : "other") fade-in-up">
+    <div class="bubble">
+        <div class="bubble-text">@Message.Text</div>
+        <div class="bubble-time">@Message.Timestamp.ToLocalTime().ToString("HH:mm")</div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MessageModel Message { get; set; } = null!;
+}

@@ -1,0 +1,200 @@
+html, body {
+    height: 100%;
+    margin: 0;
+    font-family: "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Brand gradient used for logo, own chat bubbles and highlights */
+:root {
+    --brand-gradient: linear-gradient(135deg, #00b0ff 0%, #3f51b5 52%, #8e24aa 100%);
+    --brand-glow: 0 10px 40px -10px rgba(106, 27, 154, 0.7);
+}
+
+.brand-gradient-text {
+    background: var(--brand-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.brand-logo {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    filter: drop-shadow(0 6px 18px rgba(0, 176, 255, 0.35));
+}
+
+.brand-logo-large {
+    width: 52px;
+    height: 52px;
+}
+
+/* Glass surfaces */
+.glass {
+    background: color-mix(in srgb, var(--mud-palette-surface) 78%, transparent) !important;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--mud-palette-lines-default);
+}
+
+.mud-appbar {
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+/* Animated background orbs, used behind login and content */
+.orb-backdrop {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(90px);
+    opacity: 0.45;
+    animation: orb-float 18s ease-in-out infinite alternate;
+}
+
+.orb-1 { width: 520px; height: 520px; background: #8e24aa; top: -160px; left: -120px; }
+.orb-2 { width: 420px; height: 420px; background: #00b0ff; bottom: -140px; right: -100px; animation-delay: -6s; }
+.orb-3 { width: 300px; height: 300px; background: #3f51b5; top: 45%; left: 55%; opacity: 0.25; animation-delay: -12s; }
+
+@keyframes orb-float {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(60px, 40px) scale(1.08); }
+}
+
+/* Reusable entrance animation */
+.fade-in-up {
+    animation: fade-in-up 0.35s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Slim scrollbars */
+.thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--mud-palette-lines-inputs) transparent;
+}
+
+.thin-scroll::-webkit-scrollbar { width: 6px; }
+.thin-scroll::-webkit-scrollbar-thumb { background: var(--mud-palette-lines-inputs); border-radius: 10px; }
+
+/* Navigation */
+.mud-nav-link {
+    border-radius: 10px;
+    margin: 2px 8px;
+    width: calc(100% - 16px);
+}
+
+.mud-nav-link.active:not(.mud-nav-link-disabled) {
+    background: color-mix(in srgb, var(--mud-palette-primary) 16%, transparent);
+    color: var(--mud-palette-primary);
+}
+
+/* Error UI */
+#blazor-error-ui {
+    background: #fb7185;
+    color: #fff;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 2000;
+}
+
+#blazor-error-ui a { color: #fff; font-weight: 600; }
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}
+
+/* Main content fills the viewport below the app bar, pages scroll inside */
+.main-content {
+    position: relative;
+    z-index: 1;
+    height: 100vh;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Form pages */
+.page-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.page-narrow {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 8px 4px 24px 4px;
+}
+
+.page-narrow .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 20px;
+    align-items: start;
+}
+
+.form-card,
+.result-card {
+    padding: 28px;
+    border-radius: 20px !important;
+}
+
+.page-narrow > .form-card {
+    max-width: 520px;
+}
+
+.result-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-color: color-mix(in srgb, var(--mud-palette-success) 40%, transparent) !important;
+}
+
+.result-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+}
+
+.password-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 6px 6px 14px;
+    border-radius: 12px;
+    border: 1px dashed var(--mud-palette-lines-inputs);
+    background: var(--mud-palette-background-gray);
+}
+
+.password-box code {
+    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    font-size: 1rem;
+    letter-spacing: 0.06em;
+}
+
+.mud-button-filled.mud-button-filled-primary:not(.mud-disabled) {
+    background: var(--brand-gradient);
+    box-shadow: var(--brand-glow);
+}

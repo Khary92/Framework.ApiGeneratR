@@ -9,30 +9,28 @@ public static class ModelExtensions
 {
     public static UserModel ToUserModel(this UserDto userDto)
     {
-        return new UserModel(userDto.Id, userDto.LoginName, userDto.FirstName,
-            userDto.LastName);
+        return new UserModel(userDto.Id, userDto.LoginName, userDto.FirstName, userDto.LastName);
     }
 
     public static UserModel ToUserModel(this UserCreatedEvent @event)
     {
-        return new UserModel(@event.Id, @event.LoginName, @event.FirstName,
-            @event.LastName);
+        return new UserModel(@event.Id, @event.LoginName, @event.FirstName, @event.LastName);
     }
-    
+
     public static UserModel ToUserModel(this UserUpdatedEvent @event)
     {
-        return new UserModel(@event.Id, @event.LoginName, @event.FirstName,
-            @event.LastName);
+        return new UserModel(@event.Id, @event.LoginName, @event.FirstName, @event.LastName);
     }
 
-    public static MessageModel ToMessageModel(this MessageDto messageDto, bool isOwnMessage = false)
+    public static MessageModel ToMessageModel(this MessageDto messageDto, bool isOwnMessage)
     {
-        return new MessageModel(messageDto.ConversationId, messageDto.Text, messageDto.TimeStamp, isOwnMessage);
+        return new MessageModel(messageDto.Id, messageDto.ConversationId, messageDto.OriginUserId, messageDto.Text,
+            messageDto.TimeStamp, isOwnMessage);
     }
 
-    public static MessageModel ToMessageModel(this MessageReceivedEvent messageReceivedEvent, bool isOwnMessage = false)
+    public static MessageModel ToMessageModel(this MessageReceivedEvent @event, bool isOwnMessage)
     {
-        return new MessageModel(messageReceivedEvent.ConversationId, messageReceivedEvent.Text, DateTime.Now,
+        return new MessageModel(@event.Id, @event.ConversationId, @event.OriginUserId, @event.Text, @event.TimeStamp,
             isOwnMessage);
     }
 }

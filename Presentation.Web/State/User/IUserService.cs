@@ -2,8 +2,10 @@ using Presentation.Web.Models;
 
 namespace Presentation.Web.State.User;
 
-public interface IUserService : IAsyncInitializeModel
+public interface IUserService
 {
-    List<UserModel> Users { get; }
+    IReadOnlyList<UserModel> Users { get; }
     event Func<Task>? OnCollectionChanged;
+    Task InitializeAsync();
+    UserModel? Find(Guid userId);
 }

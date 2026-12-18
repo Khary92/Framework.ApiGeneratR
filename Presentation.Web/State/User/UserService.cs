@@ -9,47 +9,76 @@ namespace Presentation.Web.State.User;
 [ApiConsumer(typeof(UserCreatedEvent), typeof(UserDeletedEvent), typeof(UserUpdatedEvent))]
 public partial class UserService : IUserService
 {
+    private readonly Lock _lock = new();
+    private List<UserModel> _users = [];
+
     public event Func<Task>? OnCollectionChanged;
 
-    public List<UserModel> Users
+    public IReadOnlyList<UserModel> Users
     {
-        get => field ?? [];
-        private set;
+        get
+        {
+            lock (_lock)
+            {
+                return _users.OrderBy(u => u.FullName).ToList();
+            }
+        }
+    }
+
+    public UserModel? Find(Guid userId)
+    {
+        lock (_lock)
+        {
+            return _users.FirstOrDefault(u => u.UserId == userId);
+        }
     }
 
     public async Task InitializeAsync()
     {
         var users = await Queries.SendAsync(new GetAllUsersQuery());
-        Users = users.Select(u => u.ToUserModel()).ToList();
-        if (OnCollectionChanged != null) await OnCollectionChanged.Invoke();
-    }
-    
-    private async Task HandleUserCreatedEventAsync(UserCreatedEvent @event)
-    {
-        Users.Add(@event.ToUserModel());
-        if (OnCollectionChanged != null) await OnCollectionChanged.Invoke();
-    }
 
-    private async Task HandleUserDeletedEventAsync(UserDeletedEvent @event)
-    {
-        var user = Users.FirstOrDefault(user => user.UserId == @event.Id);
+        lock (_lock)
+        {
+            _users = users.Select(u => u.ToUserModel()).ToList();
+        }
 
-        if (user == null) return;
-
-        Users.Remove(user);
-
-        if (OnCollectionChanged != null) await OnCollectionChanged.Invoke();
+        await NotifyCollectionChanged();
     }
 
-    private async Task HandleUserUpdatedEventAsync(UserUpdatedEvent @event)
+    private Task HandleUserCreatedEventAsync(UserCreatedEvent @event)
     {
-        var user = Users.FirstOrDefault(user => user.UserId == @event.Id);
+        lock (_lock)
+        {
+            _users.RemoveAll(u => u.UserId == @event.Id);
+            _users.Add(@event.ToUserModel());
+        }
 
-        if (user == null) return;
+        return NotifyCollectionChanged();
+    }
 
-        Users.Remove(user);
-        Users.Add(@event.ToUserModel());
+    private Task HandleUserDeletedEventAsync(UserDeletedEvent @event)
+    {
+        lock (_lock)
+        {
+            _users.RemoveAll(u => u.UserId == @event.Id);
+        }
 
-        if (OnCollectionChanged != null) await OnCollectionChanged.Invoke();
+        return NotifyCollectionChanged();
+    }
+
+    private Task HandleUserUpdatedEventAsync(UserUpdatedEvent @event)
+    {
+        lock (_lock)
+        {
+            _users.RemoveAll(u => u.UserId == @event.Id);
+            _users.Add(@event.ToUserModel());
+        }
+
+        return NotifyCollectionChanged();
+    }
+
+    private Task NotifyCollectionChanged()
+    {
+        return OnCollectionChanged?.Invoke() ?? Task.CompletedTask;
     }
 }

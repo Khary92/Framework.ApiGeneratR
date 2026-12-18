@@ -1,148 +1,123 @@
 @page "/user/create"
-@using Api.Definitions.Generated
 @using Api.Definitions.Requests.Commands
-@using Presentation.Web.Models
 @using Presentation.Web.Services
 @inject IApiContainer Api
-@inject NavigationManager NavigationManager
 @inject IPasswordGenerator PasswordGenerator
 @inject ISnackbar Snackbar
 @inject IJSRuntime JsRuntime
 
-<MudContainer MaxWidth="MaxWidth.Small"
-              Class="d-flex flex-column align-center justify-center my-auto py-2"
-              Style="flex-grow: 1;">
+<PageTitle>Create user · ApiGeneratR Demo</PageTitle>
 
-    <MudPaper Elevation="4"
-              Class="pa-4 pa-sm-6 rounded-lg"
-              Style="wIdth: 100%; max-height: 95dvh; display: flex; flex-direction: column;">
+<div class="page-scroll thin-scroll">
+    <div class="page-narrow">
+        <PageHeader Icon="@Icons.Material.Rounded.PersonAdd"
+                    Title="Create user"
+                    Subtitle="New users show up in everyone's contact list instantly via a UserCreatedEvent."/>
 
-        <div class="text-center mb-4">
-            <MudIcon Icon="@Icons.Material.Filled.PersonAdd" Color="Color.Primary" Size="Size.Medium"/>
-            <MudText Typo="Typo.h6" Class="fw-bold">Create Account</MudText>
-        </div>
+        <div class="cards">
+            <MudPaper Class="form-card glass fade-in-up" Elevation="0">
+                <EditForm Model="_form" OnValidSubmit="CreateAsync">
+                    <DataAnnotationsValidator/>
 
-        <div style="overflow-y: auto; flex-grow: 1; padding: 4px;" class="hIde-scrollbar">
-            <EditForm Model="@_userModel" OnValidSubmit="HandleCreate">
-                <DataAnnotationsValidator/>
-
-                <MudGrid Spacing="1">
-                    <MudItem xs="12">
-                        <MudTextField @bind-Value="_userModel.LoginName" Label="LoginPage Name / Email"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense"
-                                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Email"/>
-                    </MudItem>
-                    <MudItem xs="6" Class="mt-2">
-                        <MudTextField @bind-Value="_userModel.FirstName" Label="First Name"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense"/>
-                    </MudItem>
-                    <MudItem xs="6" Class="mt-2">
-                        <MudTextField @bind-Value="_userModel.LastName" Label="Last Name"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense"/>
-                    </MudItem>
-
-                    <MudItem xs="12" Class="mt-2">
-                        <MudTextField @bind-Value="_tempPassword"
-                                      Label="Generated Password"
-                                      Variant="Variant.Outlined"
-                                      Margin="Margin.Dense"
-                                      ReadOnly="true"
-                                      HelperText="Click the icon to copy"
-                                      Adornment="Adornment.End"
-                                      AdornmentIcon="@Icons.Material.Filled.ContentCopy"
-                                      OnAdornmentClick="CopyToClipboard"/>
-                    </MudItem>
-
-                    @if (!string.IsNullOrEmpty(_errorMessage))
-                    {
-                        <MudItem xs="12" Class="mt-2">
-                            <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Filled"
-                                      Class="rounded-lg">
-                                <small>@_errorMessage</small>
-                            </MudAlert>
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12">
+                            <MudTextField @bind-Value="_form.LoginName"
+                                          For="() => _form.LoginName"
+                                          Label="Username"
+                                          Variant="Variant.Outlined"
+                                          Adornment="Adornment.Start"
+                                          AdornmentIcon="@Icons.Material.Rounded.AlternateEmail"/>
                         </MudItem>
-                    }
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="_form.FirstName"
+                                          For="() => _form.FirstName"
+                                          Label="First name"
+                                          Variant="Variant.Outlined"/>
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="_form.LastName"
+                                          For="() => _form.LastName"
+                                          Label="Last name"
+                                          Variant="Variant.Outlined"/>
+                        </MudItem>
 
-                    <MudItem xs="12" Class="mt-4">
-                        <MudStack Spacing="1">
+                        @if (!string.IsNullOrEmpty(_errorMessage))
+                        {
+                            <MudItem xs="12">
+                                <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true">@_errorMessage</MudAlert>
+                            </MudItem>
+                        }
+
+                        <MudItem xs="12">
                             <MudButton ButtonType="ButtonType.Submit"
                                        Variant="Variant.Filled"
                                        Color="Color.Primary"
+                                       Size="Size.Large"
                                        FullWidth="true"
-                                       Disabled="@_isProcessing"
-                                       Style="height: 44px; font-weight: bold;">
+                                       Disabled="_isProcessing"
+                                       StartIcon="@(_isProcessing ? null : Icons.Material.Rounded.PersonAdd)">
                                 @if (_isProcessing)
                                 {
-                                    <MudProgressCircular Size="Size.Small" Indeterminate="true"/>
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Inherit"/>
                                 }
                                 else
                                 {
-                                    <span>Create Account</span>
+                                    <span>Create user</span>
                                 }
                             </MudButton>
-                            <MudButton Variant="Variant.Text"
-                                       Color="Color.Default"
-                                       Size="Size.Small"
-                                       FullWidth="true"
-                                       OnClick="@(() => NavigationManager.NavigateTo("/"))">
-                                Cancel
-                            </MudButton>
-                        </MudStack>
-                    </MudItem>
-                </MudGrid>
-            </EditForm>
+                        </MudItem>
+                    </MudGrid>
+                </EditForm>
+            </MudPaper>
+
+            @if (_created is not null)
+            {
+                <MudPaper Class="result-card glass fade-in-up" Elevation="0">
+                    <div class="result-header">
+                        <UserAvatar Name="@_created.Value.Name" Size="52"/>
+                        <div>
+                            <MudText Typo="Typo.h6">@_created.Value.Name</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@@@_created.Value.Login</MudText>
+                        </div>
+                        <MudChip T="string" Color="Color.Success" Variant="Variant.Text" Size="Size.Small"
+                                 Icon="@Icons.Material.Rounded.CheckCircle" Class="ml-auto">
+                            Created
+                        </MudChip>
+                    </div>
+
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Initial password</MudText>
+                    <div class="password-box">
+                        <code>@_created.Value.Password</code>
+                        <MudTooltip Text="Copy">
+                            <MudIconButton Icon="@Icons.Material.Rounded.ContentCopy" Size="Size.Small"
+                                           OnClick="CopyPasswordAsync"/>
+                        </MudTooltip>
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Share it with the user, it is shown only once.
+                    </MudText>
+                </MudPaper>
+            }
         </div>
-    </MudPaper>
-</MudContainer>
-
-<style>
-    .hIde-scrollbar::-webkit-scrollbar {
-        wIdth: 4px;
-    }
-
-    .hIde-scrollbar::-webkit-scrollbar-thumb {
-        background: rgba(0, 0, 0, 0.1);
-        border-radius: 10px;
-    }
-</style>
+    </div>
+</div>
 
 @code {
-    private readonly UserModel _userModel = UserModel.Empty;
+    private CreateUserForm _form = new();
+    private (string Name, string Login, string Password)? _created;
     private string _errorMessage = string.Empty;
     private bool _isProcessing;
-    private string _tempPassword = string.Empty;
 
-    private async Task CopyToClipboard()
-    {
-        if (!string.IsNullOrEmpty(_tempPassword))
-        {
-            await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", _tempPassword);
-            Snackbar.Add("Password copied to clipboard", Severity.Info);
-        }
-    }
-
-    private async Task HandleCreate()
+    private async Task CreateAsync()
     {
         _isProcessing = true;
         _errorMessage = string.Empty;
 
         try
         {
-            if (!_userModel.IsValid())
-            {
-                _errorMessage = "Please fix errors.";
-                return;
-            }
-
-            _tempPassword = PasswordGenerator.Generate(10);
-
-            var adminCreateUserCommand = new CreateUserCommand(
-                _userModel.LoginName,
-                _tempPassword,
-                _userModel.FirstName,
-                _userModel.LastName);
-
-            var result = await Api.Commands.SendAsync(adminCreateUserCommand);
+            var password = PasswordGenerator.Generate(12);
+            var result = await Api.Commands.SendAsync(new CreateUserCommand(
+                _form.LoginName.Trim(), password, _form.FirstName.Trim(), _form.LastName.Trim()));
 
             if (!result.IsSuccessful)
             {
@@ -150,11 +125,13 @@
                 return;
             }
 
-            Snackbar.Add("Account created!", Severity.Success);
+            _created = ($"{_form.FirstName.Trim()} {_form.LastName.Trim()}", _form.LoginName.Trim(), password);
+            _form = new CreateUserForm();
+            Snackbar.Add("User created", Severity.Success);
         }
         catch (Exception)
         {
-            _errorMessage = "Error occurred.";
+            _errorMessage = "The user could not be created.";
         }
         finally
         {
@@ -162,4 +139,30 @@
         }
     }
 
+    private async Task CopyPasswordAsync()
+    {
+        if (_created is null) return;
+
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", _created.Value.Password);
+            Snackbar.Add("Password copied to clipboard", Severity.Info);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Could not copy the password to the clipboard", Severity.Warning);
+        }
+    }
+
+    private sealed class CreateUserForm
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Username is required")]
+        public string LoginName { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "First name is required")]
+        public string FirstName { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Last name is required")]
+        public string LastName { get; set; } = string.Empty;
+    }
 }

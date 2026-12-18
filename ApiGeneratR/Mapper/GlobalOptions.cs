@@ -11,9 +11,17 @@ public record GlobalOptions(
     string HandlerProject,
     bool IsLogMediator,
     bool IsLogWebsockets,
-    bool IsLogApiClient)
+    bool IsLogApiClient,
+    bool IsThrowingOnMissingToken,
+    bool IsHandlingExceptions)
 {
-    public string GetLoggerForType(string className) => $"Microsoft.Extensions.Logging.ILogger<{className}>";
+    public string GetLoggerForType(string className)
+    {
+        return $"Microsoft.Extensions.Logging.ILogger<{className}>";
+    }
 
-    public bool IsClientProject(string projectName) => ClientProjects.Contains(projectName);
+    public bool IsClientProject(string projectName)
+    {
+        return ClientProjects.Contains(projectName);
+    }
 }

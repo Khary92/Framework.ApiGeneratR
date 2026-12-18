@@ -1,0 +1,44 @@
+.nav {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.nav-section {
+    padding: 18px 22px 6px 22px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--mud-palette-text-secondary);
+}
+
+.nav-footer {
+    margin-top: auto;
+    padding: 16px;
+}
+
+.nav-card {
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 30%, transparent);
+    background: linear-gradient(160deg,
+        color-mix(in srgb, var(--mud-palette-primary) 16%, transparent),
+        color-mix(in srgb, var(--mud-palette-secondary) 8%, transparent));
+}
+
+.nav-card-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--mud-palette-primary);
+}
+
+.nav-card p {
+    margin: 6px 0 0 0;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--mud-palette-text-secondary);
+}

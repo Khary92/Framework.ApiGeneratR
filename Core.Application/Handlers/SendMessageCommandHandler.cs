@@ -33,10 +33,8 @@ public class SendMessageCommandHandler(
                 var message = messageMapper.ToDomain(command, conversationId, originUser.Id);
                 db.Messages.Add(message);
 
-                await eventSender.SendToIdAsync(messageMapper.ToMessageReceivedEvent(message).ToWebsocketMessage(),
-                    targetUser.Id, ct);
-                await eventSender.SendToIdAsync(messageMapper.ToMessageReceivedEvent(message).ToWebsocketMessage(),
-                    originUser.Id, ct);
+                await messageMapper.ToMessageReceivedEvent(message, targetUser.Id).Send(eventSender);
+                await messageMapper.ToMessageReceivedEvent(message, originUser.Id).Send(eventSender);
 
                 return new CommandResponse(true, "Message sent");
             }, ct);

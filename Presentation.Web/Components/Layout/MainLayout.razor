@@ -1,153 +1,125 @@
-﻿@using Api.Definitions.Generated
-@using Presentation.Web.Events
+﻿@using Presentation.Web.Events
 @using Presentation.Web.State.Login
+@using Presentation.Web.State.User
 @inherits LayoutComponentBase
-@inject IEventSubscriber EventSubsService
+@implements IDisposable
+@inject IEventSubscriber EventSubscriber
 @inject ILoginService LoginService
+@inject IUserService UserService
 @inject NavigationManager NavigationManager
 
-<style>
-    html, body, .mud-layout, .mud-main-content {
-        height: 100% !important;
-        overflow: hIdden;
-    }
-
-    .mud-main-content {
-        display: flex;
-        flex-direction: column;
-    }
-</style>
-
-<MudThemeProvider Theme="@_theme" IsDarkMode="_isDarkMode"/>
+<MudThemeProvider Theme="_theme" @bind-IsDarkMode="_isDarkMode"/>
 <MudPopoverProvider/>
 <MudDialogProvider/>
 <MudSnackbarProvider/>
 
-<MudLayout>
-    @if (_isLoggedIn)
-    {
-        <MudAppBar Elevation="0" variant="Variant.Outlined">
-            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
-                           OnClick="@DrawerToggle"/>
+<div class="orb-backdrop" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+</div>
 
-            <MudText Typo="Typo.h6" Class="ml-3 font-weight-bold">Super awesome chat</MudText>
+@if (!LoginService.IsUserLoggedIn)
+{
+    <main class="anonymous-content">
+        @Body
+    </main>
+}
+else
+{
+    <MudLayout>
+        <MudAppBar Elevation="0" Dense="false">
+            <MudIconButton Icon="@Icons.Material.Rounded.Menu" Color="Color.Inherit" Edge="Edge.Start"
+                           OnClick="() => _isDrawerOpen = !_isDrawerOpen" Class="d-md-none"/>
+
+            <a href="/chat" class="brand">
+                <img src="icon.svg" alt="" class="brand-logo"/>
+                <span class="brand-name">Api<span class="brand-gradient-text">GeneratR</span></span>
+                <span class="brand-tag">Demo</span>
+            </a>
 
             <MudSpacer/>
 
-            <div class="d-flex align-center gap-2">
-                <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Primary" OnClick="@Logout"
-                               Size="Size.Medium"/>
+            <MudTooltip Text="@(_isDarkMode ? "Light mode" : "Dark mode")">
+                <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Rounded.LightMode : Icons.Material.Rounded.DarkMode)"
+                               Color="Color.Inherit" OnClick="() => _isDarkMode = !_isDarkMode"/>
+            </MudTooltip>
 
-                <MudIconButton Icon="@(DarkLightModeButtonIcon)" Color="Color.Inherit" OnClick="@DarkModeToggle"/>
-            </div>
+            <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="ml-2">
+                <ActivatorContent>
+                    <button type="button" class="user-chip">
+                        <UserAvatar Name="@CurrentUserName" Size="34" ShowPresence="true"/>
+                        <span class="user-chip-name d-none d-sm-inline">@CurrentUserName</span>
+                        <MudIcon Icon="@Icons.Material.Rounded.ExpandMore" Size="Size.Small"/>
+                    </button>
+                </ActivatorContent>
+                <ChildContent>
+                    <MudMenuItem Icon="@Icons.Material.Rounded.Password" Href="/user/change-password">
+                        Change password
+                    </MudMenuItem>
+                    <MudDivider/>
+                    <MudMenuItem Icon="@Icons.Material.Rounded.Logout" OnClick="Logout">Sign out</MudMenuItem>
+                </ChildContent>
+            </MudMenu>
         </MudAppBar>
 
-        <MudDrawer id="nav-drawer" @bind-Open="_isSideMenuOpen" ClipMode="DrawerClipMode.Always" Elevation="1">
+        <MudDrawer @bind-Open="_isDrawerOpen" Variant="DrawerVariant.Responsive" Breakpoint="Breakpoint.Md"
+                   ClipMode="DrawerClipMode.Always" Elevation="0">
             <NavMenu/>
         </MudDrawer>
-    }
 
-    <MudMainContent Class="flex-grow-1 d-flex flex-column" Style="height: 100vh">
-        <div class="flex-grow-1 overflow-hIdden d-flex flex-column pa-4">
-            @Body
-        </div>
-    </MudMainContent>
-</MudLayout>
-
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
-</div>
+        <MudMainContent Class="main-content">
+            <div class="page-container">
+                @Body
+            </div>
+        </MudMainContent>
+    </MudLayout>
+}
 
 @code {
-    private bool _isSideMenuOpen;
+    private readonly MudTheme _theme = AppTheme.Create();
     private bool _isDarkMode = true;
-    private MudTheme? _theme;
-    private bool _isLoggedIn;
+    private bool _isDrawerOpen = true;
 
-    protected override Task OnInitializedAsync()
+    private string CurrentUserName => UserService.Find(LoginService.CurrentUserId)?.FullName ?? "Signed in";
+
+    protected override async Task OnInitializedAsync()
     {
-        EventSubsService.Subscribe<UserLoggedInEvent>(async _ =>
-        {
-            _isLoggedIn = true;
-            await InvokeAsync(StateHasChanged);
-        });
-
-        EventSubsService.Subscribe<UserLoggedOutEvent>(async _ =>
-        {
-            _isLoggedIn = false;
-            await InvokeAsync(StateHasChanged);
-        });
-
-        return Task.CompletedTask;
+        await EventSubscriber.Subscribe<UserLoggedInEvent>(OnLoggedIn);
+        await EventSubscriber.Subscribe<UserLoggedOutEvent>(OnLoggedOut);
+        UserService.OnCollectionChanged += Refresh;
     }
 
-    protected override void OnInitialized()
+    protected override void OnParametersSet()
     {
-        _theme = new MudTheme
-        {
-            PaletteLight = _lightPalette,
-            PaletteDark = _darkPalette,
-            LayoutProperties = new LayoutProperties()
-        };
+        var path = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        var isLoginPage = string.IsNullOrEmpty(path) || path.StartsWith('?');
+
+        // The login lives in the circuit, so every page except the login page requires it.
+        if (!LoginService.IsUserLoggedIn && !isLoginPage) NavigationManager.NavigateTo("/");
+        if (LoginService.IsUserLoggedIn && isLoginPage) NavigationManager.NavigateTo("/chat");
     }
 
-    private void DrawerToggle()
+    private async Task OnLoggedIn(UserLoggedInEvent _)
     {
-        _isSideMenuOpen = !_isSideMenuOpen;
+        await UserService.InitializeAsync();
+        await Refresh();
     }
 
-    private void DarkModeToggle()
-    {
-        _isDarkMode = !_isDarkMode;
-    }
+    private Task OnLoggedOut(UserLoggedOutEvent _) => Refresh();
 
-    private void Logout()
+    private Task Refresh() => InvokeAsync(StateHasChanged);
+
+    private async Task Logout()
     {
-        LoginService.Logout();
+        await LoginService.Logout();
         NavigationManager.NavigateTo("/");
     }
 
-    private string DarkLightModeButtonIcon => _isDarkMode ? Icons.Material.Rounded.LightMode : Icons.Material.Outlined.DarkMode;
-
-    private readonly PaletteLight _lightPalette = new()
+    public void Dispose()
     {
-        Black = "#110e2d",
-        AppbarText = "#424242",
-        AppbarBackground = "rgba(255,255,255,0.8)",
-        DrawerBackground = "#ffffff",
-        GrayLight = "#e8e8e8",
-        GrayLighter = "#f9f9f9"
-    };
-
-    private readonly PaletteDark _darkPalette = new()
-    {
-        Primary = "#7e6fff",
-        Surface = "#1e1e2d",
-        Background = "#1a1a27",
-        BackgroundGray = "#151521",
-        AppbarText = "#92929f",
-        AppbarBackground = "rgba(26,26,39,0.8)",
-        DrawerBackground = "#1a1a27",
-        ActionDefault = "#74718e",
-        ActionDisabled = "#9999994d",
-        ActionDisabledBackground = "#605f6d4d",
-        TextPrimary = "#b2b0bf",
-        TextSecondary = "#92929f",
-        TextDisabled = "#ffffff33",
-        DrawerIcon = "#92929f",
-        DrawerText = "#92929f",
-        GrayLight = "#2a2833",
-        GrayLighter = "#1e1e2d",
-        Info = "#4a86ff",
-        Success = "#3dcb6c",
-        Warning = "#ffb545",
-        Error = "#ff3f5f",
-        LinesDefault = "#33323e",
-        TableLines = "#33323e",
-        Divider = "#292838",
-        OverlayLight = "#1e1e2d80"
-    };
-
+        EventSubscriber.Unsubscribe<UserLoggedInEvent>(OnLoggedIn);
+        EventSubscriber.Unsubscribe<UserLoggedOutEvent>(OnLoggedOut);
+        UserService.OnCollectionChanged -= Refresh;
+    }
 }

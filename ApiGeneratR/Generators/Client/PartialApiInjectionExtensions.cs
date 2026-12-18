@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
-using ApiGeneratR.Builder;
+using ApiGeneratR.Code.Builder;
 using ApiGeneratR.Mapper;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -26,11 +26,14 @@ public static class PartialApiInjectionExtensions
 
             scb.StartScope($"public partial class {consumer.ConsumerClassName} : IDisposable");
             scb.AddLine($"private readonly global::{options.DefinitionsProject}.Generated.IApiContainer _container; ");
-            scb.AddLine($"private readonly global::{options.DefinitionsProject}.Generated.IEventReceiver EventReceiver;");
+            scb.AddLine(
+                $"private readonly global::{options.DefinitionsProject}.Generated.IEventReceiver EventReceiver;");
             scb.AddLine($"private readonly global::{options.DefinitionsProject}.Generated.ICommandSender Commands;");
             scb.AddLine($"private readonly global::{options.DefinitionsProject}.Generated.IQuerySender Queries;");
-            scb.AddLine($"private readonly global::{options.DefinitionsProject}.Generated.IEventPublisher EventPublisher;");
-            scb.AddLine($"private readonly global::{options.DefinitionsProject}.Generated.IEventSubscriber EventSubscriber;");
+            scb.AddLine(
+                $"private readonly global::{options.DefinitionsProject}.Generated.IEventPublisher EventPublisher;");
+            scb.AddLine(
+                $"private readonly global::{options.DefinitionsProject}.Generated.IEventSubscriber EventSubscriber;");
             scb.AddLine();
             scb.StartScope(
                 $"public {consumer.ConsumerClassName}(global::{options.DefinitionsProject}.Generated.IApiContainer container)");
@@ -40,12 +43,16 @@ public static class PartialApiInjectionExtensions
             scb.AddLine("Queries = container.Queries;");
             scb.AddLine("EventPublisher = container.EventPublisher;");
             scb.AddLine("EventSubscriber = container.EventSubscriber;");
+            scb.AddLine("OnPartialConstructorCalled();");
             scb.AddLine("Initialize();");
             scb.EndScope();
             scb.AddLine();
             scb.StartScope("private void SetToken(string token)");
             scb.AddLine("_container.SetToken(token);");
             scb.EndScope();
+            scb.AddLine();
+            scb.AddLine("partial void OnPartialConstructorCalled();");
+            scb.AddLine();
             scb.AddLine();
             scb.StartScope("private void Initialize()");
 
@@ -67,6 +74,7 @@ public static class PartialApiInjectionExtensions
                 scb.AddLine(
                     $"EventSubscriber.Unsubscribe<{registeredEvent.EventLongName}>(Handle{registeredEvent.EventShortName}Async);");
             }
+
             scb.EndScope();
             scb.EndScope();
 

@@ -1,0 +1,41 @@
+.bubble-row {
+    display: flex;
+    margin: 2px 0;
+}
+
+.bubble-row.own {
+    justify-content: flex-end;
+}
+
+.bubble {
+    max-width: min(70%, 560px);
+    padding: 10px 14px 6px 14px;
+    border-radius: 18px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.bubble-text {
+    white-space: pre-wrap;
+}
+
+.other .bubble {
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    border: 1px solid var(--mud-palette-lines-default);
+    border-bottom-left-radius: 6px;
+}
+
+.own .bubble {
+    background: var(--brand-gradient);
+    color: #fff;
+    border-bottom-right-radius: 6px;
+    box-shadow: 0 8px 24px -12px rgba(106, 27, 154, 0.8);
+}
+
+.bubble-time {
+    font-size: 0.7rem;
+    opacity: 0.65;
+    text-align: right;
+    margin-top: 2px;
+}

@@ -4,11 +4,11 @@ using ApiGeneratR.Mapper;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace ApiGeneratR.Helpers;
+namespace ApiGeneratR.Helpers.Extractors.Api;
 
 public static class EventAttributeRetriever
 {
-    public static IncrementalValueProvider<ImmutableArray<EventSourceData>> GetEventSourceData(
+    public static IncrementalValueProvider<ImmutableArray<EventData>> GetEventSourceData(
         this IncrementalGeneratorInitializationContext context)
     {
         return context.SyntaxProvider.ForAttributeWithMetadataName(
@@ -36,7 +36,12 @@ public static class EventAttributeRetriever
                         ? attribute.ConstructorArguments[0].Value?.ToString() ?? "EventTypeError"
                         : "EventTypeError";
 
-                    return new EventSourceData(
+                    var target = attribute.ConstructorArguments.Length > 1
+                        ? attribute.ConstructorArguments[1].Value?.ToString() ?? "TargetError"
+                        : "TargetError";
+
+                    return new EventData(
+                        target,
                         @namespace,
                         symbol.Name,
                         symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),

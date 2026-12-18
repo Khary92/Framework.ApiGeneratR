@@ -1,0 +1,25 @@
+.user-avatar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    user-select: none;
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.6);
+}
+
+.with-presence::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 28%;
+    height: 28%;
+    border-radius: 50%;
+    background: #34d399;
+    border: 2px solid var(--mud-palette-surface);
+}

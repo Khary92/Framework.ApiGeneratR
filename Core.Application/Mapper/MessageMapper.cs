@@ -20,9 +20,12 @@ public partial class MessageMapper
         return new Message(Guid.NewGuid(), conversationId, originUserId, command.Message, DateTime.Now);
     }
 
-    public MessageReceivedEvent ToMessageReceivedEvent(Message message)
+    public MessageReceivedEvent ToMessageReceivedEvent(Message message, Guid targetUserId)
     {
         return new MessageReceivedEvent(message.Id, message.ConversationId, message.OriginUserId,
-            message.Text, message.TimeStamp);
+            message.Text, message.TimeStamp)
+        {
+            SingleId = targetUserId
+        };
     }
 }

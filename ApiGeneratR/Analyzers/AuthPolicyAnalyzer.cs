@@ -9,6 +9,16 @@ namespace ApiGeneratR.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public class AuthPolicyAnalyzer : DiagnosticAnalyzer
 {
+    private static readonly DiagnosticDescriptor Rule = new(
+        "AUTHANALYZE001",
+        "Invalid auth profile",
+        "The profile '{0}' is not configured - Allowed profiles are: AllowAnonymous, Default, {1}",
+        "Security",
+        DiagnosticSeverity.Error,
+        true);
+
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
+
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
@@ -16,23 +26,12 @@ public class AuthPolicyAnalyzer : DiagnosticAnalyzer
         context.RegisterSymbolAction(AnalyzeSymbol, SymbolKind.NamedType);
     }
 
-    private static readonly DiagnosticDescriptor Rule = new(
-        "APIGEN001",
-        "Invalid auth profile",
-        $"The profile '{0}' is not configured. Allowed profiles are : AllowAnonymous, Default, {string.Join(", ", 1)}",
-        "Security",
-        DiagnosticSeverity.Error,
-        isEnabledByDefault: true);
-
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
-
     private static void AnalyzeSymbol(SymbolAnalysisContext context)
     {
         var globalOptions = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
-
         globalOptions.TryGetValue("apigeneratr_auth_profiles", out var authProfilesRaw);
 
-        var allowedProfiles = authProfilesRaw?.Split(',') ?? Array.Empty<string>();
+        var allowedProfiles = authProfilesRaw?.Split(',').Select(p => p.Trim()).ToArray() ?? Array.Empty<string>();
 
         var symbol = (INamedTypeSymbol)context.Symbol;
         var attribute = symbol.GetAttributes().FirstOrDefault(a =>
@@ -46,15 +45,12 @@ public class AuthPolicyAnalyzer : DiagnosticAnalyzer
             allowedProfiles.Contains(authPolicyValue) ||
             authPolicyValue == "Default" ||
             authPolicyValue == "AllowAnonymous") return;
+
         var diagnostic = Diagnostic.Create(
-            new DiagnosticDescriptor(
-                "APIGEN001",
-                "Invalid auth profile",
-                $"The profile '{authPolicyValue}' is not configured. Allowed profiles are : AllowAnonymous, Default, {string.Join(", ", allowedProfiles)}",
-                "Security",
-                DiagnosticSeverity.Error,
-                true),
-            attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation()
+            Rule,
+            attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation(),
+            authPolicyValue,
+            string.Join(", ", allowedProfiles)
         );
         context.ReportDiagnostic(diagnostic);
     }

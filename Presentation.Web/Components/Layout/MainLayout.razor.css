@@ -1,0 +1,66 @@
+.anonymous-content {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: 8px;
+    text-decoration: none;
+    color: inherit;
+}
+
+.brand-name {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.brand-tag {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 999px;
+    color: var(--mud-palette-primary);
+    border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 45%, transparent);
+}
+
+.user-chip {
+    all: unset;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 10px 4px 4px;
+    border-radius: 999px;
+    cursor: pointer;
+    border: 1px solid var(--mud-palette-lines-default);
+    transition: background-color 0.15s ease;
+}
+
+.user-chip:hover {
+    background: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
+}
+
+.user-chip-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.page-container {
+    flex: 1;
+    min-height: 0;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+}
+
+@media (max-width: 600px) {
+    .page-container {
+        padding: 12px;
+    }
+}

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace ApiGeneratR.Builder;
+namespace ApiGeneratR.Code.Builder;
 
 public class MarkdownBuilder
 {
@@ -51,20 +51,35 @@ public class MarkdownBuilder
         _sb.AppendLine();
     }
 
-    public void AddListItem(string text, int indentLevel = 0)
-    {
-        _sb.Append(' ', indentLevel * 2);
-        _sb.AppendLine($"- {text}");
-    }
-
     public void AddTable(IEnumerable<string> headers, IEnumerable<IEnumerable<string>> rows)
     {
         var headerList = headers.ToList();
-        _sb.AppendLine($"| {string.Join(" | ", headerList)} |");
+        _sb.AppendLine($"| {string.Join(" | ", headerList.Select(EscapeTableCell))} |");
         _sb.AppendLine($"| {string.Join(" | ", headerList.Select(_ => "---"))} |");
 
-        foreach (var row in rows) _sb.AppendLine($"| {string.Join(" | ", row)} |");
+        foreach (var row in rows)
+        {
+            var cells = row
+                .Take(headerList.Count)
+                .Select(EscapeTableCell)
+                .ToList();
+
+            while (cells.Count < headerList.Count)
+                cells.Add(string.Empty);
+
+            _sb.AppendLine($"| {string.Join(" | ", cells)} |");
+        }
+
         _sb.AppendLine();
+    }
+
+    private static string EscapeTableCell(string? value)
+    {
+        return (value ?? string.Empty)
+            .Replace("\\", "\\\\")
+            .Replace("|", "\\|")
+            .Replace("\r", " ")
+            .Replace("\n", " ");
     }
 
     public void AddHorizontalRule()

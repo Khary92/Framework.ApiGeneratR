@@ -1,0 +1,15 @@
+<div class="page-header fade-in-up">
+    <div class="page-header-icon">
+        <MudIcon Icon="@Icon" Size="Size.Medium"/>
+    </div>
+    <div>
+        <MudText Typo="Typo.h5">@Title</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@Subtitle</MudText>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string Subtitle { get; set; } = string.Empty;
+}

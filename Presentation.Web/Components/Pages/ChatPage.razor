@@ -1,27 +1,38 @@
 @page "/chat"
-@using Presentation.Web.Components.Elements
-@using Presentation.Web.Models
+@using Presentation.Web.State.Messaging
+@implements IDisposable
+@inject IMessageService MessageService
 
-<div style="height: calc(100vh - 64px); display: flex; flex-direction: column;">
-    <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4 d-flex flex-column" Style="flex-grow: 1; min-height: 0;">
+<PageTitle>Messages · ApiGeneratR Demo</PageTitle>
 
-        <MudGrid Style="flex-grow: 1; min-height: 0;" Class="pb-3">
+<div class="chat-shell glass fade-in-up">
+    <aside class="chat-contacts @(_selectedContact is null ? string.Empty : "has-selection")">
+        <ContactList SelectedUserId="@_selectedContact?.UserId" OnUserSelected="SelectContact"/>
+    </aside>
 
-            <ChatUserComponent OnUserSelected="@SetSelectedUser"></ChatUserComponent>
-
-            <ChatMessageComponent SelectedUser="_selectedUser"></ChatMessageComponent>
-
-        </MudGrid>
-    </MudContainer>
+    <section class="chat-conversation @(_selectedContact is null ? string.Empty : "has-selection")">
+        @if (_selectedContact is not null)
+        {
+            <MudIconButton Icon="@Icons.Material.Rounded.ArrowBack"
+                           Class="back-button"
+                           Size="Size.Small"
+                           OnClick="() => SelectContact(null)"/>
+        }
+        <ConversationPanel Contact="_selectedContact"/>
+    </section>
 </div>
 
 @code {
-    private UserModel? _selectedUser;
+    private UserModel? _selectedContact;
 
-    private async Task SetSelectedUser(UserModel? user)
+    private void SelectContact(UserModel? contact)
     {
-        _selectedUser = user;
-        await Task.CompletedTask;
+        _selectedContact = contact;
+        MessageService.SetActiveContact(contact?.UserId);
     }
 
+    public void Dispose()
+    {
+        MessageService.SetActiveContact(null);
+    }
 }

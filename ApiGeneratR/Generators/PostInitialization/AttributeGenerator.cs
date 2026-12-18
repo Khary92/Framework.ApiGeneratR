@@ -7,11 +7,13 @@ public class AttributeGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        context.AddTenantStatic();
+
         context.GenerateIRequestTaggingInterface();
         context.GenerateRequestHandlerAttribute();
         context.GenerateRequestAttribute();
         context.GenerateApiConsumerAttribute();
         context.GenerateRequestTypeAttribute();
-        context.GenerateEventAttributeAttribute();
+        context.GenerateEventAttribute();
     }
 }

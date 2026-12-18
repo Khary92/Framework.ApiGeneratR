@@ -1,5 +1,5 @@
 using System.Text;
-using ApiGeneratR.Builder;
+using ApiGeneratR.Code.Builder;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
@@ -7,6 +7,21 @@ namespace ApiGeneratR.Generators.PostInitialization;
 
 public static class PostInitializationOutputExtensions
 {
+    public static void AddTenantStatic(this IncrementalGeneratorInitializationContext context)
+    {
+        context.RegisterPostInitializationOutput(static ctx =>
+        {
+            var scb = new SourceCodeBuilder();
+
+            scb.SetNamespace("ApiGeneratR.Statics");
+
+            scb.StartScope("internal static class ClaimStatics");
+            scb.AddLine("public static readonly string TenantId = \"tenant_id\";");
+            scb.EndScope();
+            ctx.AddSource("ClaimStatics.g.cs", SourceText.From(scb.ToString(), Encoding.UTF8));
+        });
+    }
+
     public static void GenerateIRequestTaggingInterface(this IncrementalGeneratorInitializationContext context)
     {
         context.RegisterPostInitializationOutput(static ctx =>
@@ -38,7 +53,7 @@ public static class PostInitializationOutputExtensions
             ctx.AddSource("RequestHandlerAttribute.g.cs", SourceText.From(scb.ToString(), Encoding.UTF8));
         });
     }
-    
+
     public static void GenerateRequestAttribute(this IncrementalGeneratorInitializationContext context)
     {
         context.RegisterPostInitializationOutput(static ctx =>
@@ -104,7 +119,7 @@ public static class PostInitializationOutputExtensions
         });
     }
 
-    public static void GenerateEventAttributeAttribute(this IncrementalGeneratorInitializationContext context)
+    public static void GenerateEventAttribute(this IncrementalGeneratorInitializationContext context)
     {
         context.RegisterPostInitializationOutput(static ctx =>
         {
@@ -113,8 +128,10 @@ public static class PostInitializationOutputExtensions
             scb.SetNamespace("ApiGeneratR.Attributes");
 
             scb.AddLine("[AttributeUsage(AttributeTargets.Class)]");
-            scb.StartScope("internal class EventAttribute(string eventType) : Attribute");
+            scb.StartScope(
+                "internal class EventAttribute(string eventType, string target) : Attribute");
             scb.AddLine("public string EventType { get; } = eventType;");
+            scb.AddLine("public string Target { get; } = target;");
             scb.EndScope();
 
             ctx.AddSource("EventAttribute.g.cs", SourceText.From(scb.ToString(), Encoding.UTF8));

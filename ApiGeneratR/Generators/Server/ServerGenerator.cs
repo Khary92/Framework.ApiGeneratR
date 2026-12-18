@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Immutable;
 using ApiGeneratR.Helpers;
+using ApiGeneratR.Helpers.Extractors.Api;
+using ApiGeneratR.Helpers.Extractors.Server;
 using ApiGeneratR.Mapper;
 using Microsoft.CodeAnalysis;
 
@@ -23,12 +25,12 @@ public class ServerGenerator : IIncrementalGenerator
             {
                 try
                 {
-                    spc.CreateWebsocketsExtensions(source.Left.Left, source.Left.Right, source.Right);
+                    spc.CreatePartialEvent(source.Left.Left, source.Left.Right, source.Right);
                 }
                 catch (Exception ex)
                 {
                     spc.ReportDiagnostic(Diagnostic.Create(
-                        new DiagnosticDescriptor("WEBSOCKGEN001", "Generator crashed", "{0}", "Generator",
+                        new DiagnosticDescriptor("EVENTGEN001", "Event generation crashed", "{0}", "Generator",
                             DiagnosticSeverity.Error, true), Location.None, ex.Message));
                 }
             });
@@ -54,7 +56,7 @@ public class ServerGenerator : IIncrementalGenerator
             {
                 try
                 {
-                    CreateEndpoints(spc, source.Left.Left, source.Left.Right, source.Right);
+                    CreateRequestServices(spc, source.Left.Left, source.Left.Right, source.Right);
                 }
                 catch (Exception ex)
                 {
@@ -69,19 +71,21 @@ public class ServerGenerator : IIncrementalGenerator
     private static void CreateSourceMediator(SourceProductionContext context,
         ImmutableArray<RequestHandlerData> requestHandlerData, string? projectNamespace, GlobalOptions options)
     {
-        if (requestHandlerData.IsDefaultOrEmpty) return;
         if (projectNamespace == null || projectNamespace != options.HandlerProject) return;
-        
+        if (requestHandlerData.IsDefaultOrEmpty) return;
+
         context.CreateSourceMediator(requestHandlerData, projectNamespace, options);
         context.CreateMediatorExtensions(requestHandlerData, projectNamespace, options);
     }
 
-    private static void CreateEndpoints(SourceProductionContext context,
+    private static void CreateRequestServices(SourceProductionContext context,
         ImmutableArray<RequestData> requests, string? projectNamespace, GlobalOptions options)
     {
         if (requests.IsDefaultOrEmpty) return;
         if (projectNamespace != options.DefinitionsProject) return;
 
+        context.CreateTenantInjectorInterface(projectNamespace);
+        if (options.IsHandlingExceptions) context.CreateRequestExceptionHandlerInterface(projectNamespace);
         context.CreateEndpoints(requests, projectNamespace, options);
         context.CreateMediatorInterface(requests, projectNamespace);
     }

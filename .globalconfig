@@ -11,6 +11,13 @@ apigeneratr_auth_profiles = User,Admin
 # Use comma separation for multiple channels. The Auth Profile is given as the second parameter (e.g AllChannel:AllowAnonymous)
 apigeneratr_com_channels = UserChannel:User,AdminChannel:Admin
 
+# Lets an IRequestExceptionHandler (to be registered in DI) turn exceptions from handlers into responses,
+# so that no exception reaches the endpoints
+apigeneratr_mediator_exception_handler = false
+
+# Enables throwing an InvalidOperationException when no valid access token is injected when sending requests to the server
+apigeneratr_throws_on_missing_token = false
+
 # Logs incoming commands and queries
 apigeneratr_log_mediator = true
 # Logs outgoing events

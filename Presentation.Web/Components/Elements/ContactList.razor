@@ -1,0 +1,86 @@
+﻿@using Presentation.Web.State.Login
+@using Presentation.Web.State.Messaging
+@using Presentation.Web.State.User
+@implements IDisposable
+@inject IUserService UserService
+@inject IMessageService MessageService
+@inject ILoginService LoginService
+
+<div class="contacts">
+    <div class="contacts-header">
+        <MudText Typo="Typo.h6">Contacts</MudText>
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">@Contacts.Count</MudChip>
+    </div>
+
+    <MudTextField @bind-Value="_searchQuery"
+                  Placeholder="Search people"
+                  Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Rounded.Search"
+                  Variant="Variant.Outlined"
+                  Margin="Margin.Dense"
+                  Immediate="true"
+                  Clearable="true"
+                  Class="mx-3 mb-2 flex-grow-0"/>
+
+    <div class="contacts-list thin-scroll">
+        @foreach (var user in FilteredContacts)
+        {
+            var unread = MessageService.GetUnreadCount(user.UserId);
+
+            <button type="button"
+                    class="contact @(user.UserId == SelectedUserId ? "selected" : string.Empty)"
+                    @onclick="() => OnUserSelected.InvokeAsync(user)">
+                <UserAvatar Name="@user.FullName" Size="42"/>
+                <div class="contact-text">
+                    <span class="contact-name">@user.FullName</span>
+                    <span class="contact-login">@@@user.LoginName</span>
+                </div>
+                @if (unread > 0)
+                {
+                    <span class="unread-badge">@unread</span>
+                }
+            </button>
+        }
+
+        @if (!FilteredContacts.Any())
+        {
+            <div class="contacts-empty">
+                <MudIcon Icon="@Icons.Material.Rounded.PersonSearch" Class="mb-1"/>
+                <MudText Typo="Typo.body2">No one found</MudText>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public Guid? SelectedUserId { get; set; }
+    [Parameter] public EventCallback<UserModel> OnUserSelected { get; set; }
+
+    private string _searchQuery = string.Empty;
+
+    private List<UserModel> Contacts =>
+        UserService.Users.Where(u => !LoginService.IsCurrentUser(u.UserId)).ToList();
+
+    private IEnumerable<UserModel> FilteredContacts =>
+        string.IsNullOrWhiteSpace(_searchQuery)
+            ? Contacts
+            : Contacts.Where(u => u.FullName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                                  u.LoginName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        UserService.OnCollectionChanged += RefreshAsync;
+        MessageService.OnMessageReceived += Refresh;
+        await UserService.InitializeAsync();
+    }
+
+    private Task RefreshAsync() => InvokeAsync(StateHasChanged);
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        UserService.OnCollectionChanged -= RefreshAsync;
+        MessageService.OnMessageReceived -= Refresh;
+    }
+}

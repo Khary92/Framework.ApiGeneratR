@@ -2,7 +2,8 @@ using System.Collections.Immutable;
 
 namespace ApiGeneratR.Mapper;
 
-public record EventSourceData(
+public record EventData(
+    string Target,
     string Namespace,
     string TypeName,
     string FullTypeName,

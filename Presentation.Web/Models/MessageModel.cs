@@ -1,3 +1,9 @@
 ﻿namespace Presentation.Web.Models;
 
-public record MessageModel(string ConversationId, string Text, DateTime Timestamp, bool IsOwnMessage);
+public record MessageModel(
+    Guid Id,
+    string ConversationId,
+    Guid OriginUserId,
+    string Text,
+    DateTime Timestamp,
+    bool IsOwnMessage);

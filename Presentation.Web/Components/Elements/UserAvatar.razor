@@ -1,0 +1,39 @@
+<div class="user-avatar @(ShowPresence ? "with-presence" : string.Empty)"
+     style="width: @(Size)px; height: @(Size)px; font-size: @(Size * 0.38)px; background: @Gradient;"
+     title="@Name">
+    @Initials
+</div>
+
+@code {
+    private static readonly string[] Gradients =
+    [
+        "linear-gradient(135deg, #8b7bff, #6d5dfc)",
+        "linear-gradient(135deg, #38bdf8, #0284c7)",
+        "linear-gradient(135deg, #f472b6, #db2777)",
+        "linear-gradient(135deg, #34d399, #059669)",
+        "linear-gradient(135deg, #fbbf24, #ea580c)",
+        "linear-gradient(135deg, #a78bfa, #ec4899)",
+        "linear-gradient(135deg, #22d3ee, #6366f1)"
+    ];
+
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    [Parameter] public int Size { get; set; } = 40;
+    [Parameter] public bool ShowPresence { get; set; }
+
+    private string Initials
+    {
+        get
+        {
+            var parts = Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return parts.Length switch
+            {
+                0 => "?",
+                1 => parts[0][..1].ToUpperInvariant(),
+                _ => $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+            };
+        }
+    }
+
+    // Stable per name (string.GetHashCode is randomized per process).
+    private string Gradient => Gradients[Name.Aggregate(0, (hash, c) => (hash * 31 + c) & 0x7fffffff) % Gradients.Length];
+}

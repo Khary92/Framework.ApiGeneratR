@@ -1,92 +1,170 @@
 @page "/"
-@using Api.Definitions.Generated
 @using Api.Definitions.Requests.Queries
 @using Presentation.Web.State.Login
 @inject ILoginService LoginService
 @inject IApiContainer Api
 @inject NavigationManager NavigationManager
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="d-flex align-center justify-center" Style="min-height: 80vh;">
-    <MudCard Elevation="4" Class="pa-8 rounded-lg" Style="wIdth: 100%;">
-        <MudCardHeader>
-            <CardHeaderContent>
-                <MudText Typo="Typo.h4" Align="Align.Center" Class="mud-primary-text fw-bold">Login</MudText>
-                <MudText Typo="Typo.body2" Align="Align.Center" Color="Color.Secondary">Come in and find your friends
-                </MudText>
-            </CardHeaderContent>
-        </MudCardHeader>
+<PageTitle>Sign in · ApiGeneratR Demo</PageTitle>
 
-        <MudCardContent>
-            <MudGrid Spacing="2">
-                <MudItem xs="12">
+<div class="login-page">
+    <section class="hero fade-in-up">
+        <div class="brand-row">
+            <img src="icon.svg" alt="" class="brand-logo brand-logo-large"/>
+            <span class="brand-name">ApiGeneratR</span>
+        </div>
+
+        <h1 class="hero-title">
+            Write the contract.<br/>
+            <span class="brand-gradient-text">Get the whole API.</span>
+        </h1>
+
+        <p class="hero-lead">
+            A Roslyn source generator that turns annotated requests and events into minimal API endpoints,
+            a mediator, real-time WebSocket channels and a typed client. Everything in this chat is wired up by it.
+        </p>
+
+        <div class="features">
+            @foreach (var feature in Features)
+            {
+                <div class="feature">
+                    <span class="feature-icon"><MudIcon Icon="@feature.Icon" Size="Size.Small"/></span>
+                    <div>
+                        <div class="feature-title">@feature.Title</div>
+                        <div class="feature-text">@feature.Text</div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <pre class="code-sample"><span class="tok-attr">[Event</span>(<span class="tok-str">"message-received"</span>, <span class="tok-str">"Single"</span>)<span class="tok-attr">]</span>
+<span class="tok-kw">public partial record</span> <span class="tok-type">MessageReceivedEvent</span>(<span class="tok-type">string</span> Text);
+
+<span class="tok-comment">// generated: await @@event.Send(eventSender);</span></pre>
+    </section>
+
+    <section class="login-panel">
+        <div class="login-card glass fade-in-up">
+            <MudText Typo="Typo.h4">Welcome back</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">Sign in to start chatting in real time.</MudText>
+
+            <EditForm Model="this" OnSubmit="() => LoginAsync(_userName, _password)">
+                <MudStack Spacing="3">
                     <MudTextField @bind-Value="_userName"
-                                  Label="User"
+                                  Label="Username"
                                   Variant="Variant.Outlined"
                                   Adornment="Adornment.Start"
-                                  AdornmentIcon="@Icons.Material.Filled.Person"
-                                  FullWidth="true"/>
-                </MudItem>
-                <MudItem xs="12">
+                                  AdornmentIcon="@Icons.Material.Rounded.Person"
+                                  autocomplete="username"/>
+
                     <MudTextField @bind-Value="_password"
                                   Label="Password"
                                   Variant="Variant.Outlined"
-                                  InputType="@_inputType"
+                                  InputType="@(_isPasswordVisible ? InputType.Text : InputType.Password)"
                                   Adornment="Adornment.End"
-                                  AdornmentIcon="@_passwordIcon"
-                                  OnAdornmentClick="TogglePasswordVisibility"
-                                  FullWidth="true"/>
-                </MudItem>
-            </MudGrid>
-        </MudCardContent>
+                                  AdornmentIcon="@(_isPasswordVisible ? Icons.Material.Rounded.Visibility : Icons.Material.Rounded.VisibilityOff)"
+                                  OnAdornmentClick="() => _isPasswordVisible = !_isPasswordVisible"
+                                  autocomplete="current-password"/>
 
-        <MudCardActions Class="d-flex flex-column px-4">
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       Size="Size.Large"
-                       FullWidth="true"
-                       Class="mt-4 py-3"
-                       OnClick="@HandleLogin">
-                Log in
-            </MudButton>
-        </MudCardActions>
-    </MudCard>
-</MudContainer>
+                    @if (!string.IsNullOrEmpty(_errorMessage))
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true">@_errorMessage</MudAlert>
+                    }
+
+                    <MudButton ButtonType="ButtonType.Submit"
+                               Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Size="Size.Large"
+                               FullWidth="true"
+                               Disabled="_isBusy"
+                               Class="login-button">
+                        @if (_isBusy)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Inherit"/>
+                        }
+                        else
+                        {
+                            <span>Sign in</span>
+                        }
+                    </MudButton>
+                </MudStack>
+            </EditForm>
+
+            <div class="divider"><span>or jump in as</span></div>
+
+            <div class="demo-users">
+                @foreach (var user in DemoUsers)
+                {
+                    <button type="button" class="demo-user" disabled="@_isBusy"
+                            @onclick="() => LoginAsync(user.Login, DemoPassword)">
+                        <UserAvatar Name="@user.Name" Size="40"/>
+                        <span>@user.Name.Split(' ')[0]</span>
+                    </button>
+                }
+            </div>
+
+            <MudText Typo="Typo.caption" Align="Align.Center" Class="mud-text-secondary mt-4 d-block">
+                All demo accounts use the password <code>@DemoPassword</code>
+            </MudText>
+        </div>
+    </section>
+</div>
 
 @code {
+    private const string DemoPassword = "password";
+
+    private static readonly (string Login, string Name)[] DemoUsers =
+    [
+        ("Luke", "Luke Skywalker"),
+        ("Leia", "Leia Organa"),
+        ("Padme", "Padme Amidala"),
+        ("Obi-Wan", "Obi-Wan Kenobi"),
+        ("admin", "Han Solo")
+    ];
+
+    private static readonly (string Icon, string Title, string Text)[] Features =
+    [
+        (Icons.Material.Rounded.Api, "Endpoints & mediator", "Commands and queries become typed minimal API routes."),
+        (Icons.Material.Rounded.Sensors, "Real-time events", "Targeted WebSocket events for users, channels and tenants."),
+        (Icons.Material.Rounded.Code, "Typed client", "The Blazor client calls the server through generated facades."),
+        (Icons.Material.Rounded.Shield, "Compile-time safety", "Analyzers reject unknown auth profiles and event targets.")
+    ];
+
     private string _userName = "Leia";
-    private string _password = "password";
+    private string _password = DemoPassword;
+    private string _errorMessage = string.Empty;
+    private bool _isPasswordVisible;
+    private bool _isBusy;
 
-    private bool _passwordVisible;
-    private InputType _inputType = InputType.Password;
-    private string _passwordIcon = Icons.Material.Filled.VisibilityOff;
-
-    private void TogglePasswordVisibility()
+    private async Task LoginAsync(string userName, string password)
     {
-        if (_passwordVisible)
+        if (_isBusy) return;
+
+        _isBusy = true;
+        _errorMessage = string.Empty;
+        _userName = userName;
+        _password = password;
+
+        try
         {
-            _passwordVisible = false;
-            _passwordIcon = Icons.Material.Filled.VisibilityOff;
-            _inputType = InputType.Password;
+            var response = await Api.Queries.SendAsync(new LoginQuery(userName, password));
+
+            if (!response.IsLoginSuccessful)
+            {
+                _errorMessage = "Username or password is wrong.";
+                return;
+            }
+
+            await LoginService.Login(response.Token);
+            NavigationManager.NavigateTo("/chat");
         }
-        else
+        catch (Exception)
         {
-            _passwordVisible = true;
-            _passwordIcon = Icons.Material.Filled.Visibility;
-            _inputType = InputType.Text;
+            _errorMessage = "The server could not be reached. Is the core server running?";
+        }
+        finally
+        {
+            _isBusy = false;
         }
     }
-
-    private async Task HandleLogin()
-    {
-        var response = await Api.Queries.SendAsync(new LoginQuery(_userName, _password));
-
-        if (!response.IsLoginSuccessful)
-        {
-            return;
-        }
-
-        await LoginService.Login(response.Token);
-        NavigationManager.NavigateTo("/chat");
-    }
-
 }

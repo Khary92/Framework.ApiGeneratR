@@ -36,7 +36,7 @@ public class CreateUserCommandHandler(
                 domainUser.IdentityId = newIdentityId;
                 db.Users.Add(domainUser);
 
-                await eventSender.BroadcastAsync(mapper.ToCreatedEvent(domainUser).ToWebsocketMessage(), ct);
+                await mapper.ToCreatedEvent(domainUser).Send(eventSender);
 
                 return new CommandResponse(true, "User created successfully");
             }, ct);

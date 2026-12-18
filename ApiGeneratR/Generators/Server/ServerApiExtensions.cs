@@ -1,7 +1,8 @@
+using System;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
-using ApiGeneratR.Builder;
+using ApiGeneratR.Code.Builder;
 using ApiGeneratR.Mapper;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -25,16 +26,17 @@ public static class ServerApiExtensions
 
         var parameters = string.Empty;
         foreach (var handler in handlers)
-        {
             parameters += handler == handlers.Last()
                 ? $"global::{options.DefinitionsProject}.Generated.I{handler.RequestShortName}Handler {handler.HandlerShortName.ToLower()}"
                 : $"global::{options.DefinitionsProject}.Generated.I{handler.RequestShortName}Handler {handler.HandlerShortName.ToLower()}, ";
-        }
 
         var optionalLogger = options.IsLogMediator ? $"{options.GetLoggerForType("SourceMediator")} logger, " : "";
+        var optionalExceptionHandler = options.IsHandlingExceptions
+            ? $"global::{options.DefinitionsProject}.Generated.IRequestExceptionHandler exceptionHandler, "
+            : "";
 
         scb.StartScope(
-            $"public class SourceMediator({optionalLogger}{parameters}) : global::{options.DefinitionsProject}.Generated.IMediator");
+            $"public class SourceMediator({optionalLogger}{optionalExceptionHandler}{parameters}) : global::{options.DefinitionsProject}.Generated.IMediator");
 
         foreach (var handler in handlers)
         {
@@ -55,13 +57,29 @@ public static class ServerApiExtensions
             scb.AddLine("return result;");
             scb.EndScope();
 
-            scb.StartScope(options.IsLogMediator ? "catch (Exception e)" : "catch (Exception)");
+            if (options.IsHandlingExceptions)
+            {
+                // A cancelled request has no client waiting for an answer.
+                scb.StartScope("catch (OperationCanceledException) when (ct.IsCancellationRequested)");
+                scb.AddLine("throw;");
+                scb.EndScope();
 
-            if (options.IsLogMediator)
-                scb.AddLine(
-                    "logger.LogError(e, \"Error handling request {RequestFullName}\", request.GetType().Name);");
-            scb.AddLine("throw;");
-            scb.EndScope();
+                // The exception handler logs and turns the exception into a response.
+                scb.StartScope("catch (Exception e)");
+                scb.AddLine($"return exceptionHandler.Handle<{handler.ResponseFullName}>(e, request);");
+                scb.EndScope();
+            }
+            else
+            {
+                scb.StartScope(options.IsLogMediator ? "catch (Exception e)" : "catch (Exception)");
+
+                if (options.IsLogMediator)
+                    scb.AddLine(
+                        "logger.LogError(e, \"Error handling request {RequestFullName}\", request.GetType().Name);");
+                scb.AddLine("throw;");
+                scb.EndScope();
+            }
+
             scb.EndScope();
 
             if (!Equals(handler, handlers.Last())) scb.AddLine();
@@ -104,12 +122,14 @@ public static class ServerApiExtensions
         context.AddSource("MediatorExtensions.g.cs", SourceText.From(scb.ToString(), Encoding.UTF8));
     }
 
-    public static void CreateWebsocketsExtensions(this SourceProductionContext ctx,
-        ImmutableArray<EventSourceData> events, string? projectNamespace, GlobalOptions options)
+    public static void CreatePartialEvent(this SourceProductionContext ctx,
+        ImmutableArray<EventData> events, string? projectNamespace, GlobalOptions options)
     {
-        if (events.IsDefaultOrEmpty) return;
-
         if (projectNamespace != options.DefinitionsProject) return;
+
+        if (events.IsDefaultOrEmpty)
+            throw new InvalidOperationException(
+                "No events to generate. The generator is probably running in the wrong project");
 
         foreach (var @event in events)
         {
@@ -117,23 +137,85 @@ public static class ServerApiExtensions
 
             var scb = new SourceCodeBuilder();
 
-            scb.SetUsings(["System.Text.Json"]);
+            scb.SetUsings([
+                $"{projectNamespace}.Generated", "System.Text.Json", "System.ComponentModel.DataAnnotations",
+                "System.Text.Json.Serialization"
+            ]);
 
-            scb.SetNamespace($"{projectNamespace}.Generated");
-
-            scb.StartScope($"public static class {@event.TypeName}WebsocketExtensions");
+            scb.SetNamespace(@event.Namespace);
 
             scb.StartScope(
-                $"public static global::{options.DefinitionsProject}.Generated.EventEnvelope ToWebsocketMessage(this {@event.FullTypeName} @event)");
+                $"public partial record {@event.TypeName} : global::{projectNamespace}.Generated.IWebsocketEvent");
+
+            if (@event.Target == "Single" || @event.Target == "Tenant")
+                scb.AddLine($"public required Guid {@event.Target}Id {{ get; init; }}");
+
             scb.AddLine(
-                $"return new(\"{@event.EventType}\", JsonSerializer.Serialize(@event), DateTimeOffset.Now);");
+                $"private global::{projectNamespace}.Generated.EventEnvelope ToEnvelope() => new(\"{@event.EventType}\", JsonSerializer.Serialize(this), TimeProvider.System.GetUtcNow());");
+            scb.AddLine();
+            scb.StartScope(
+                $"public async Task Send(global::{projectNamespace}.Generated.IEventSender eventSender)");
+
+            if (@event.Target == "Single")
+            {
+                scb.AddLine($"await eventSender.SendToIdAsync(ToEnvelope(), {@event.Target}Id);");
+            }
+            else if (@event.Target == "Tenant")
+            {
+                scb.AddLine($"await eventSender.SendToTenantMembersAsync(ToEnvelope(), {@event.Target}Id);");
+            }
+            else
+            {
+                var target = options.AuthProfiles.FirstOrDefault(o => o == @event.Target);
+
+                if (target == null) throw new InvalidOperationException($"Unknown target: {@event.Target}");
+
+                scb.AddLine($"await eventSender.SendTo{target}ChannelAsync(ToEnvelope());");
+            }
+
             scb.EndScope();
             scb.EndScope();
 
-            ctx.AddSource($"{@event.TypeName}WebsocketsExtensions.g.cs",
+            ctx.AddSource($"{@event.TypeName}WebsocketsExtension.g.cs",
                 SourceText.From(scb.ToString(), Encoding.UTF8));
         }
     }
+
+    public static void CreateRequestExceptionHandlerInterface(this SourceProductionContext ctx,
+        string? projectNamespace)
+    {
+        var scb = new SourceCodeBuilder();
+
+        scb.SetUsings(["System"]);
+        scb.SetNamespace($"{projectNamespace}.Generated");
+
+        scb.AddLine("/// <summary>");
+        scb.AddLine("///     Turns an exception thrown while handling a request into the response for the client.");
+        scb.AddLine("///     Throw to let the exception pass on.");
+        scb.AddLine("/// </summary>");
+        scb.StartScope("public interface IRequestExceptionHandler");
+        scb.AddLine("TResponse Handle<TResponse>(Exception exception, object request);");
+        scb.EndScope();
+
+        ctx.AddSource("IRequestExceptionHandler.g.cs",
+            SourceText.From(scb.ToString(), Encoding.UTF8));
+    }
+
+    public static void CreateTenantInjectorInterface(this SourceProductionContext ctx, string? projectNamespace)
+    {
+        var scb = new SourceCodeBuilder();
+
+        scb.SetUsings(["System"]);
+        scb.SetNamespace($"{projectNamespace}.Generated");
+
+        scb.StartScope("public interface ITenantInjector");
+        scb.AddLine("void SetTenantId(Guid tenantId);");
+        scb.EndScope();
+
+        ctx.AddSource("ITenantInjector.g.cs",
+            SourceText.From(scb.ToString(), Encoding.UTF8));
+    }
+
 
     public static void CreateMediatorInterface(this SourceProductionContext ctx,
         ImmutableArray<RequestData> requests, string? projectNamespace)
@@ -176,7 +258,10 @@ public static class ServerApiExtensions
         var scb = new SourceCodeBuilder();
 
         scb.SetUsings([
-            "Microsoft.AspNetCore.Builder", "System.Security.Claims", "Microsoft.AspNetCore.Http"
+            "ApiGeneratR.Statics",
+            "Microsoft.AspNetCore.Builder",
+            "System.Security.Claims",
+            "Microsoft.AspNetCore.Http"
         ]);
         scb.SetNamespace($"{projectNamespace}.Generated");
 
@@ -185,6 +270,11 @@ public static class ServerApiExtensions
         scb.StartScope("public static Guid GetIdentityId(this ClaimsPrincipal user)");
         scb.AddLine("var userIdString = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;");
         scb.AddLine("return Guid.TryParse(userIdString, out var id) ? id : Guid.Empty;");
+        scb.EndScope();
+
+        scb.StartScope("public static Guid GetTenantId(this ClaimsPrincipal user)");
+        scb.AddLine("var tenantIdString = user.FindFirst(ClaimStatics.TenantId)?.Value;");
+        scb.AddLine("return Guid.TryParse(tenantIdString, out var id) ? id : Guid.Empty;");
         scb.EndScope();
 
         scb.AddLine();
@@ -197,7 +287,11 @@ public static class ServerApiExtensions
                 if (request == null) continue;
 
                 scb.StartScope(
-                    $"app.MapPost(\"{request.Route}\", async ({request.RequestFullName} request, global::{options.DefinitionsProject}.Generated.IMediator mediator, ClaimsPrincipal user, CancellationToken ct) =>");
+                    $"app.MapPost(\"{request.Route}\", async ({request.RequestFullName} request, global::{options.DefinitionsProject}.Generated.IMediator mediator, global::{options.DefinitionsProject}.Generated.ITenantInjector injector, ClaimsPrincipal user, CancellationToken ct) =>");
+
+                scb.AddLine("injector.SetTenantId(user.GetTenantId());");
+                scb.AddLine();
+
                 var mediatorDelegate = $"{(request.RequestHasIdentityId
                         ? "var result = await mediator.HandleAsync(request with { IdentityId = user.GetIdentityId() }, ct);"
                         : "var result = await mediator.HandleAsync(request, ct);"

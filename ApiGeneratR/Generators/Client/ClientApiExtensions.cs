@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
-using ApiGeneratR.Builder;
+using ApiGeneratR.Code.Builder;
 using ApiGeneratR.Mapper;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -23,6 +23,7 @@ public static class ClientApiExtensions
 
         scb.StartScope("public interface IApiContainer");
         scb.AddLine("void SetToken(string token);");
+        scb.AddLine("string RefreshToken { get; set; }");
         scb.AddLine("IEventSubscriber EventSubscriber { get; }");
         scb.AddLine("IEventPublisher EventPublisher { get; }");
         scb.AddLine("IEventReceiver EventReceiver { get; }");
@@ -32,6 +33,8 @@ public static class ClientApiExtensions
         scb.AddLine();
         scb.StartScope(
             "public class ConsumerApi(IEventReceiver eventReceiver, ICommandSender commands, IQuerySender queries, IEventPublisher eventPublisher, IEventSubscriber eventSubscriber) : IApiContainer");
+        scb.AddLine("public string RefreshToken { get; set; } = string.Empty;");
+        scb.AddLine();
         scb.StartScope("public void SetToken(string token)");
         scb.AddLine("commands.InjectToken(token);");
         scb.AddLine("queries.InjectToken(token);");
@@ -56,7 +59,8 @@ public static class ClientApiExtensions
         scb.SetUsings([
             "System.Threading.Tasks",
             "System.Collections.Generic",
-            "System.Threading"
+            "System.Threading",
+            "Microsoft.Extensions.DependencyInjection"
         ]);
         scb.SetNamespace($"{projectNamespace}.Generated");
 
@@ -93,61 +97,125 @@ public static class ClientApiExtensions
 
 
     public static void GenerateWebsocketReceiver(this SourceProductionContext ctx,
-        ImmutableArray<EventSourceData> events, string projectNamespace, GlobalOptions options)
+        ImmutableArray<EventData> events, string projectNamespace, GlobalOptions options)
     {
         var scb = new SourceCodeBuilder();
         scb.SetUsings([
+            "System",
+            "System.IO",
             "System.Net.WebSockets",
             "System.Text",
             "System.Text.Json",
+            "System.Threading",
+            "System.Threading.Tasks",
             "Microsoft.Extensions.Logging"
         ]);
 
         scb.SetNamespace($"{projectNamespace}.Generated");
 
+        scb.AddLine("public record WebSocketReconnectEvent;");
+        scb.AddLine();
         scb.StartScope(
             "public class WebSocketService(global::Microsoft.Extensions.Logging.ILogger<WebSocketService> logger, IEventPublisher eventPublisher) : IEventReceiver ");
 
-        scb.AddLine("private string _token;");
+        scb.AddLine("private string _token = string.Empty;");
+        scb.AddLine("private CancellationTokenSource _cancellationTokenSource = null!;");
+        scb.AddLine("private ClientWebSocket _ws = null!;");
+        scb.AddLine("private Task _runTask = null!;");
+        scb.AddLine("private bool _isReconnect;");
         scb.AddLine();
         scb.StartScope("public void SetToken(string token)");
         scb.AddLine("_token = token;");
         scb.EndScope();
-
-        scb.AddLine("private ClientWebSocket _ws = new ClientWebSocket();");
         scb.AddLine();
 
         scb.StartScope("public async Task ConnectAsync(Uri uri, CancellationToken cancellationToken)");
         scb.AddLine(
             "if (string.IsNullOrEmpty(_token)) throw new InvalidOperationException(\"Token is null or empty.\");");
         scb.AddLine();
-        scb.StartScope("if (_ws.State == WebSocketState.Open)");
-        scb.AddLine("logger.LogWarning(\"WebSocket is already open\");");
+        scb.StartScope("if (_runTask != null && !_runTask.IsCompleted)");
+        scb.AddLine("logger.LogWarning(\"WebSocket receiver is already running\");");
         scb.AddLine("return;");
         scb.EndScope();
         scb.AddLine();
-        scb.AddLine("_ws = new ClientWebSocket();");
-        scb.AddLine("_ws.Options.SetRequestHeader(\"Authorization\", $\"Bearer {_token}\");");
-        scb.AddLine("await _ws.ConnectAsync(uri, CancellationToken.None);");
-        scb.AddLine("_ = ReceiveLoop();");
+        scb.AddLine("_cancellationTokenSource?.Dispose();");
+        scb.AddLine("_cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);");
+        scb.AddLine(
+            "var connected = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);");
+        scb.AddLine("_runTask = RunAsync(uri, _cancellationTokenSource.Token, connected);");
+        scb.AddLine("await connected.Task;");
         scb.EndScope();
         scb.AddLine();
 
         scb.StartScope("public async Task DisposeAsync()");
-        scb.AddLine("if (_ws.State == WebSocketState.Open)");
-        scb.AddIndentedLine(
-            "await _ws.CloseAsync(WebSocketCloseStatus.NormalClosure, \"Closing\", CancellationToken.None);");
-        scb.AddLine("_ws.Dispose();");
+        scb.AddLine("var cancellationTokenSource = _cancellationTokenSource;");
+        scb.AddLine("cancellationTokenSource?.Cancel();");
+        scb.AddLine();
+        scb.StartScope("if (_runTask != null)");
+        scb.AddLine("await _runTask;");
+        scb.EndScope();
+        scb.AddLine();
+        scb.AddLine("cancellationTokenSource?.Dispose();");
+        scb.AddLine("_cancellationTokenSource = null!;");
+        scb.AddLine("_runTask = null!;");
         scb.EndScope();
         scb.AddLine();
 
-        scb.StartScope("private async Task ReceiveLoop()");
+        scb.StartScope(
+            "private async Task RunAsync(Uri uri, CancellationToken cancellationToken, TaskCompletionSource<bool> connected)");
+        scb.StartScope("try");
+        scb.StartScope("while (!cancellationToken.IsCancellationRequested)");
+        scb.StartScope("try");
+        scb.AddLine("var webSocket = new ClientWebSocket();");
+        scb.AddLine("_ws = webSocket;");
+        scb.AddLine("webSocket.Options.CollectHttpResponseDetails = true;");
+        scb.AddLine("webSocket.Options.SetRequestHeader(\"Authorization\", $\"Bearer {_token}\");");
+        scb.AddLine("await webSocket.ConnectAsync(uri, cancellationToken);");
+        scb.AddLine("connected.TrySetResult(true);");
+        scb.StartScope("if (_isReconnect)");
+        scb.AddLine("await eventPublisher.PublishAsync(new WebSocketReconnectEvent());");
+        scb.EndScope();
+        scb.AddLine("_isReconnect = true;");
+        scb.AddLine("await ReceiveLoop(webSocket, cancellationToken);");
+        scb.EndScope();
+        scb.StartScope(
+            "catch (WebSocketException ex) when (_ws?.HttpStatusCode is global::System.Net.HttpStatusCode.Unauthorized or global::System.Net.HttpStatusCode.Forbidden)");
+        scb.AddLine("// The server refuses this token; retrying with the same token can never succeed.");
+        scb.AddLine(
+            "logger.LogError(ex, \"WebSocket connection refused with {StatusCode}. Not reconnecting.\", (int)_ws!.HttpStatusCode);");
+        scb.AddLine(
+            "connected.TrySetException(new UnauthorizedAccessException($\"WebSocket connection refused with {(int)_ws.HttpStatusCode}.\", ex));");
+        scb.AddLine("return;");
+        scb.EndScope();
+        scb.StartScope("catch (Exception ex) when (ex is WebSocketException || ex is IOException)");
+        scb.AddLine("logger.LogWarning(ex, \"WebSocket connection lost. Reconnecting...\");");
+        scb.EndScope();
+        scb.StartScope("finally");
+        scb.AddLine("_ws?.Dispose();");
+        scb.AddLine("_ws = null;");
+        scb.EndScope();
+        scb.AddLine();
+        scb.AddLine("await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);");
+        scb.EndScope();
+        scb.EndScope();
+        scb.StartScope("catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)");
+        scb.AddLine("connected.TrySetCanceled(cancellationToken);");
+        scb.EndScope();
+        scb.StartScope("catch (Exception ex)");
+        scb.AddLine("connected.TrySetException(ex);");
+        scb.AddLine("logger.LogError(ex, \"WebSocket receiver stopped unexpectedly.\");");
+        scb.EndScope();
+        scb.EndScope();
+        scb.AddLine();
+
+        scb.StartScope(
+            "private async Task ReceiveLoop(ClientWebSocket webSocket, CancellationToken cancellationToken)");
         scb.AddLine("var buffer = new byte[1024 * 4];");
-        scb.StartScope("while (_ws.State == WebSocketState.Open)");
+        scb.StartScope("while (webSocket.State == WebSocketState.Open)");
         scb.AddLine("using var ms = new MemoryStream();");
         scb.AddLine("WebSocketReceiveResult result;");
         scb.StartScope("do");
-        scb.AddLine("result = await _ws.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);");
+        scb.AddLine("result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);");
         scb.AddLine("ms.Write(buffer, 0, result.Count);");
         scb.EndScope(" while (!result.EndOfMessage);");
         scb.AddLine();
@@ -163,7 +231,7 @@ public static class ClientApiExtensions
         {
             scb.StartScope("if (eventEnvelope == null)");
             scb.AddLine("logger.LogDebug(\"Received an event but deserialization failed\");");
-            scb.AddLine("return;");
+            scb.AddLine("continue;");
             scb.EndScope();
             scb.AddLine();
             scb.AddLine("await PublishEvent(eventEnvelope);");
@@ -186,9 +254,7 @@ public static class ClientApiExtensions
 
             scb.AddLine($"case \"{eventType.EventType}\":");
             if (options.IsLogApiClient)
-            {
                 scb.AddIndentedLine($"logger.LogDebug(\"Received an event of type {eventType.EventType}\");");
-            }
 
             scb.AddIndentedLine(
                 $"await eventPublisher.PublishAsync(JsonSerializer.Deserialize<{eventType.FullTypeName}>(envelope.Payload)!);");
@@ -208,7 +274,7 @@ public static class ClientApiExtensions
 
         scb.SetNamespace($"{projectNamespace}.Generated");
 
-        scb.StartScope("public class TokenInjection");
+        scb.StartScope("public abstract class TokenInjection");
         scb.AddLine("private string _token = string.Empty;");
         scb.AddLine("protected string Token => _token;");
         scb.AddLine();
@@ -253,12 +319,25 @@ public static class ClientApiExtensions
                 scb.AddLine();
             }
 
-            if (request.AuthPolicy != "AllowAnonymous")
+            if (request.AuthPolicy == "AllowAnonymous")
             {
-                scb.AddLine("if (string.IsNullOrEmpty(Token))");
-                scb.AddIndentedLine(
-                    "throw new InvalidOperationException(\"Token is null or empty. Make sure you are logged in.\");");
+                scb.AddLine($"var response = await http.Client.PostAsJsonAsync(\"{request.Route}\", command);");
                 scb.AddLine();
+                scb.AddLine("response.EnsureSuccessStatusCode();");
+                scb.AddLine();
+                AddReadResponse(scb, request);
+                scb.EndScope();
+            }
+            else
+            {
+                if (options.IsThrowingOnMissingToken)
+                {
+                    scb.AddLine("if (string.IsNullOrEmpty(Token))");
+                    scb.AddIndentedLine(
+                        "throw new InvalidOperationException(\"Token is null or empty. Make sure you are logged in.\");");
+                    scb.AddLine();
+                }
+
                 scb.StartScope(
                     $"var httpRequest = new HttpRequestMessage(System.Net.Http.HttpMethod.Post, \"{request.Route}\");");
                 scb.AddLine("httpRequest.Content = JsonContent.Create(command);");
@@ -269,18 +348,7 @@ public static class ClientApiExtensions
                 scb.AddLine("var response = await http.Client.SendAsync(httpRequest, ct);");
                 scb.AddLine();
                 scb.AddLine("response.EnsureSuccessStatusCode();");
-                scb.AddLine(
-                    $"return (await response.Content.ReadFromJsonAsync<{request.ReturnValueFullName}>(ct))!;");
-                scb.EndScope();
-            }
-            else
-            {
-                scb.AddLine($"var response = await http.Client.PostAsJsonAsync(\"{request.Route}\", command);");
-                scb.AddLine();
-                scb.AddLine("response.EnsureSuccessStatusCode();");
-                scb.AddLine();
-                scb.AddLine($"var result = await response.Content.ReadFromJsonAsync<{request.ReturnValueFullName}>();");
-                scb.AddLine("return result!;");
+                AddReadResponse(scb, request);
                 scb.EndScope();
             }
 
@@ -294,6 +362,13 @@ public static class ClientApiExtensions
         ImmutableArray<RequestData> requests, string projectNamespace)
     {
         context.InternalCreateRequestSenderFacades(requests, projectNamespace, "Command");
+    }
+
+    private static void AddReadResponse(SourceCodeBuilder scb, RequestData request)
+    {
+        scb.AddLine("var json = await response.Content.ReadAsByteArrayAsync(ct);");
+        scb.AddLine(
+            $"return global::System.Text.Json.JsonSerializer.Deserialize<{request.ReturnValueFullName}>(json, global::System.Text.Json.JsonSerializerOptions.Web)!;");
     }
 
     public static void CreateQuerySenderFacade(this SourceProductionContext context,

@@ -1,8 +1,8 @@
 using Api.Definitions.Generated;
+using MudBlazor;
 using MudBlazor.Services;
 using Presentation.Web.Components;
 using Presentation.Web.Services;
-using Presentation.Web.State;
 using Presentation.Web.State.Login;
 using Presentation.Web.State.Messaging;
 using Presentation.Web.State.User;
@@ -15,7 +15,7 @@ public static class WebModuleExtensions
 
     public static void ConfigureWebApp(this WebApplication app)
     {
-        app.UseDeveloperExceptionPage(); // Enable detailed errors
+        app.UseDeveloperExceptionPage();
 
         if (!app.Environment.IsDevelopment())
         {
@@ -38,11 +38,15 @@ public static class WebModuleExtensions
             services.AddRazorComponents()
                 .AddInteractiveServerComponents();
 
-            services.AddMudServices();
+            services.AddMudServices(config =>
+            {
+                config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomRight;
+                config.SnackbarConfiguration.VisibleStateDuration = 3000;
+            });
 
             services.AddStateServices();
             services.AddGeneratedServices();
-            services.AddValidators();
+            services.AddUtilityServices();
         }
 
         private void AddGeneratedServices()
@@ -56,12 +60,10 @@ public static class WebModuleExtensions
             services.AddScoped<ILoginService, LoginService>();
             services.AddScoped<IMessageService, MessageService>();
 
-            services.AddScoped<UserService>();
-            services.AddScoped<IUserService>(sp => sp.GetRequiredService<UserService>());
-            services.AddScoped<IAsyncInitializeModel>(sp => sp.GetRequiredService<UserService>());
+            services.AddScoped<IUserService, UserService>();
         }
 
-        private void AddValidators()
+        private void AddUtilityServices()
         {
             services.AddTransient<IPasswordGenerator, PasswordGenerator>();
         }

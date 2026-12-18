@@ -11,6 +11,7 @@ public static class ServiceExtensions
         public void AddApplicationServices()
         {
             services.AddMapperServices();
+            services.AddScoped<ITenantInjector, SingleTenantInjector>();
         }
 
         private void AddMapperServices()

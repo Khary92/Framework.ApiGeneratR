@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using ApiGeneratR.Mapper;
 using Microsoft.CodeAnalysis;
 
 namespace ApiGeneratR.Helpers;
 
-public static class OptionsExtensions
+public static class OptionsReader
 {
     public static IncrementalValueProvider<GlobalOptions> GetGlobalOptions(
         this IncrementalGeneratorInitializationContext context)
@@ -15,10 +16,9 @@ public static class OptionsExtensions
             {
                 options.GlobalOptions.TryGetValue("apigeneratr_project_clients", out var clientProjects);
 
-                options.GlobalOptions.TryGetValue("apigeneratr_auth_profiles", out var authProfiles);
+                options.GlobalOptions.TryGetValue("apigeneratr_auth_profiles", out var authProfilesFromConfig);
 
-                options.GlobalOptions.TryGetValue("apigeneratr_project_definitions",
-                    out var definitionsProject);
+                options.GlobalOptions.TryGetValue("apigeneratr_project_definitions", out var definitionsProject);
 
                 options.GlobalOptions.TryGetValue("apigeneratr_project_handler", out var handlerProject);
 
@@ -29,6 +29,12 @@ public static class OptionsExtensions
                 options.GlobalOptions.TryGetValue("apigeneratr_log_clientapi", out var isLogClientApi);
 
                 options.GlobalOptions.TryGetValue("apigeneratr_com_channels", out var comChannels);
+
+                options.GlobalOptions.TryGetValue("apigeneratr_throws_on_missing_token",
+                    out var isThrowingOnMissingToken);
+
+                options.GlobalOptions.TryGetValue("apigeneratr_mediator_exception_handler",
+                    out var isHandlingExceptions);
 
                 if (comChannels == null)
                     throw new InvalidOperationException("Missing global config entry for communication channels!");
@@ -42,19 +48,22 @@ public static class OptionsExtensions
                     arrayBuilder.Add(new ChannelData(data[0], data[1]));
                 }
 
+                var authProfiles = authProfilesFromConfig?.Split(',').ToList() ?? [];
+                authProfiles.Add("AllowAnonymous");
+
                 return new GlobalOptions(
                     arrayBuilder.ToImmutableArray(),
                     clientProjects == null
                         ? ["Missing global config entry for client projects!"]
                         : clientProjects.Split(','),
-                    authProfiles == null
-                        ? ["Missing global config entry for auth profiles!"]
-                        : authProfiles.Split(','),
+                    authProfiles.ToArray(),
                     definitionsProject ?? "Missing global config entry for definitions project!",
                     handlerProject ?? "Missing global config entry for request handler project!",
                     isLogMediator == "true",
                     isLogWebsocket == "true",
-                    isLogClientApi == "true");
+                    isLogClientApi == "true",
+                    isThrowingOnMissingToken == "true",
+                    isHandlingExceptions == "true");
             });
     }
 }

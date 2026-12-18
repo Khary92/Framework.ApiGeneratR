@@ -1,28 +1,27 @@
-﻿<div class="d-flex flex-column" style="height: 100%;">
+﻿<div class="nav">
+    <MudNavMenu Color="Color.Primary" Class="pt-4">
+        <div class="nav-section">Workspace</div>
+        <MudNavLink Href="/chat" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.Forum">Messages</MudNavLink>
 
-    <MudNavMenu Color="Color.Primary" Bordered="true" Rounded="true" Margin="Margin.Normal" Class="pa-2">
-
-        <MudText Typo="Typo.overline" Color="Color.Secondary" Class="px-4 mt-4 mb-2">Management</MudText>
-
-        <MudNavLink Href="/chat" Match="NavLinkMatch.Prefix"
-                    Icon="@Icons.Material.Outlined.Chat">
-            <div class="d-flex align-center justify-space-between w-100">
-                <MudText>Messages</MudText>
-            </div>
+        <div class="nav-section">Administration</div>
+        <MudNavLink Href="/user/create" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.PersonAdd">
+            Create user
         </MudNavLink>
-
-        <MudText Typo="Typo.overline" Color="Color.Secondary" Class="px-4 mt-6 mb-2">Settings</MudText>
-
-        <MudNavLink Href="/user/create" Match="NavLinkMatch.All"
-                    Icon="@Icons.Material.Outlined.Badge">
-            Create User
+        <MudNavLink Href="/user/change-password" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Password">
+            Change password
         </MudNavLink>
-        <MudNavLink Href="/user/change-password" Match="NavLinkMatch.All"
-                    Icon="@Icons.Material.Outlined.Password">
-            Change Password
-        </MudNavLink>
-
     </MudNavMenu>
 
+    <div class="nav-footer">
+        <div class="nav-card">
+            <div class="nav-card-title">
+                <MudIcon Icon="@Icons.Material.Rounded.AutoAwesome" Size="Size.Small"/>
+                Generated, not written
+            </div>
+            <p>
+                Endpoints, mediator, WebSocket events and this client API are produced at compile time
+                by the ApiGeneratR source generator.
+            </p>
+        </div>
+    </div>
 </div>
-}

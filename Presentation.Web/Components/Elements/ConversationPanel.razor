@@ -1,0 +1,187 @@
+﻿@using Api.Definitions.Requests.Commands
+@using Presentation.Web.State.Messaging
+@implements IDisposable
+@inject IMessageService MessageService
+@inject IApiContainer Api
+@inject IJSRuntime JsRuntime
+@inject ISnackbar Snackbar
+
+<div class="conversation">
+    @if (Contact is null)
+    {
+        <div class="conversation-empty fade-in-up">
+            <div class="empty-icon">
+                <MudIcon Icon="@Icons.Material.Rounded.Forum" Size="Size.Large"/>
+            </div>
+            <MudText Typo="Typo.h5" Class="mt-4">Pick a conversation</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1" Style="max-width: 360px; text-align: center;">
+                Messages are sent as generated commands and arrive in real time as WebSocket events.
+                Open a second browser as another user to see it live.
+            </MudText>
+        </div>
+    }
+    else
+    {
+        <div class="conversation-header">
+            <UserAvatar Name="@Contact.FullName" Size="40"/>
+            <div class="d-flex flex-column">
+                <MudText Typo="Typo.subtitle1" Style="font-weight: 600; line-height: 1.2;">@Contact.FullName</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@@@Contact.LoginName</MudText>
+            </div>
+        </div>
+
+        <div class="conversation-messages thin-scroll" @ref="_messagesElement">
+            @if (_isLoading)
+            {
+                <div class="d-flex justify-center pa-6">
+                    <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small"/>
+                </div>
+            }
+            else if (_messages.Count == 0)
+            {
+                <div class="conversation-hint fade-in-up">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        No messages yet. Say hello to @Contact.FirstName 👋
+                    </MudText>
+                </div>
+            }
+            else
+            {
+                @foreach (var day in _messages.GroupBy(m => m.Timestamp.ToLocalTime().Date))
+                {
+                    <div class="day-separator"><span>@FormatDay(day.Key)</span></div>
+
+                    @foreach (var message in day)
+                    {
+                        <ChatBubble @key="message.Id" Message="message"/>
+                    }
+                }
+            }
+        </div>
+
+        <div class="composer">
+            <input class="composer-input"
+                   placeholder="Message @Contact.FirstName…"
+                   @bind="_newMessage"
+                   @bind:event="oninput"
+                   @onkeydown="OnKeyDown"
+                   maxlength="2000"/>
+            <MudIconButton Icon="@Icons.Material.Rounded.Send"
+                           Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Class="send-button"
+                           Disabled="@(string.IsNullOrWhiteSpace(_newMessage) || _isSending)"
+                           OnClick="SendMessage"/>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public UserModel? Contact { get; set; }
+
+    private ElementReference _messagesElement;
+    private IReadOnlyList<MessageModel> _messages = [];
+    private string _newMessage = string.Empty;
+    private Guid? _loadedContactId;
+    private bool _isLoading;
+    private bool _isSending;
+    private bool _scrollToBottom;
+
+    protected override void OnInitialized()
+    {
+        MessageService.OnMessageReceived += OnMessageReceived;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Contact?.UserId == _loadedContactId) return;
+
+        _loadedContactId = Contact?.UserId;
+        _newMessage = string.Empty;
+        _messages = [];
+
+        if (Contact is null) return;
+
+        _isLoading = true;
+        _messages = await MessageService.GetConversationAsync(Contact.UserId);
+        _isLoading = false;
+        _scrollToBottom = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_scrollToBottom) return;
+        _scrollToBottom = false;
+
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("demoChat.scrollToBottom", _messagesElement);
+        }
+        catch (JSException)
+        {
+            // Scrolling is cosmetic, a failure must not break the chat.
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private void OnMessageReceived()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (Contact is null) return;
+
+            _messages = await MessageService.GetConversationAsync(Contact.UserId);
+            _scrollToBottom = true;
+            StateHasChanged();
+        });
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e is { Key: "Enter", ShiftKey: false }) await SendMessage();
+    }
+
+    private async Task SendMessage()
+    {
+        var text = _newMessage.Trim();
+        if (string.IsNullOrEmpty(text) || Contact is null || _isSending) return;
+
+        _isSending = true;
+        _newMessage = string.Empty;
+
+        try
+        {
+            var response = await Api.Commands.SendAsync(new SendMessageCommand(text, Contact.UserId));
+
+            if (!response.IsSuccessful)
+            {
+                _newMessage = text;
+                Snackbar.Add(response.Message, Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            _newMessage = text;
+            Snackbar.Add("The message could not be sent.", Severity.Error);
+        }
+        finally
+        {
+            _isSending = false;
+        }
+    }
+
+    private static string FormatDay(DateTime day)
+    {
+        var today = DateTime.Now.Date;
+        if (day == today) return "Today";
+        if (day == today.AddDays(-1)) return "Yesterday";
+        return day.ToString("dddd, d MMMM");
+    }
+
+    public void Dispose()
+    {
+        MessageService.OnMessageReceived -= OnMessageReceived;
+    }
+}

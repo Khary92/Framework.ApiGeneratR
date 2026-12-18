@@ -1,8 +1,7 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Text;
-using ApiGeneratR.Builder;
+using ApiGeneratR.Code.Builder;
 using ApiGeneratR.Mapper;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -11,104 +10,117 @@ namespace ApiGeneratR.Generators.Client;
 
 public static class DocumentationExtensions
 {
-    public static void CreateStaticServices(this SourceProductionContext ctx, string projectNamespace,
-        ImmutableArray<EventSourceData> events, ImmutableArray<RequestData> requests, GlobalOptions options)
+    public static void CreateDocumentation(this SourceProductionContext ctx, string projectNamespace,
+        ImmutableArray<EventData> events, ImmutableArray<RequestData> requests)
     {
         SourceCodeBuilder scb = new();
         scb.SetNamespace($"{projectNamespace}.Generated");
         scb.StartScope("public static class GeneratedDocumentation");
         scb.AddLine();
-        
+
         scb.AddLine("private static string Markdown => \"\"\"");
-        var lines = GetMarkdownText(events, requests).Split(["\n", "\r"], StringSplitOptions.None);
+        var lines = GetMarkdownText(events, requests)
+            .Replace("\r\n", "\n")
+            .Replace('\r', '\n')
+            .Split('\n');
         foreach (var line in lines) scb.AddLine(line);
         scb.AddLine("\"\"\";");
-        
+
         scb.AddLine();
         scb.StartScope("public static void PrintDocumentationToPath(string path)");
         scb.AddLine("File.WriteAllText(path, Markdown);");
         scb.EndScope();
         scb.EndScope();
-        
+
         ctx.AddSource("GeneratedDocumentation.g.cs", SourceText.From(scb.ToString(), Encoding.UTF8));
     }
 
-    private static string GetMarkdownText(ImmutableArray<EventSourceData> events, ImmutableArray<RequestData> requests)
+    private static string GetMarkdownText(ImmutableArray<EventData> events, ImmutableArray<RequestData> requests)
     {
         var mdb = new MarkdownBuilder();
         mdb.AddHeader("API Documentation");
-        mdb.AddParagraph(
-            $"Auto-generated documentation for the available endpoints. Total endpoints: {requests.Length}");
+        mdb.AddParagraph($"Auto-generated. Endpoints: {requests.Length} · Events: {events.Length}");
+
+        AddEndpoints(mdb, requests);
+        mdb.AddHorizontalRule();
+        AddEvents(mdb, events);
+
+        return mdb.ToString();
+    }
+
+    private static void AddEndpoints(MarkdownBuilder mdb, ImmutableArray<RequestData> requests)
+    {
+        mdb.AddHeader("Endpoints", 2);
 
         if (requests.IsDefaultOrEmpty)
         {
             mdb.AddParagraph("_No endpoints defined._");
+            return;
         }
-        else
-        {
-            mdb.AddHeader("Endpoints Overview", 2);
 
-            var rows = new List<List<string>>();
-            foreach (var request in requests)
-                rows.Add([
-                    request.AuthPolicy,
-                    request.RequestShortName,
-                    request.DataStructureType
-                ]);
-
-            mdb.AddTable(new List<string> {"Auth Policy", "Route", "Command/Record", "Type" }, rows);
-
-            mdb.AddHorizontalRule();
-            mdb.AddHeader("Request Definitions", 2);
-
-            foreach (var request in requests)
+        mdb.AddTable(
+            ["Policy", "Kind", "Route", "Request", "Returns"],
+            requests.Select(r => new[]
             {
-                if (request == null) continue;
+                r.AuthPolicy,
+                r.CqsType,
+                Code(r.Route),
+                Link(r.RequestShortName),
+                Code(Readable(r.ReturnValueFullName))
+            }));
 
-                mdb.AddHeader(request.RequestShortName, 3);
-                mdb.AddParagraph($"Full Type: `{request.RequestFullName}` ");
-
-                mdb.StartCodeBlock();
-                mdb.AddLine($"// Structure of {request.RequestShortName}");
-
-                foreach (var member in request.Members) mdb.AddLine(member);
-
-                mdb.EndCodeBlock();
-            }
+        foreach (var request in requests)
+        {
+            mdb.AddHeader(request.RequestShortName, 3);
+            mdb.AddParagraph(
+                $"{request.CqsType} · Route {Code(request.Route)} · Policy {Code(request.AuthPolicy)}  \n" +
+                $"Type {Code(Readable(request.RequestFullName))}  \n" +
+                $"Returns {Code(Readable(request.ReturnValueFullName))}");
+            AddProperties(mdb, request.Properties, "{ get; init; }");
         }
+    }
 
-        mdb.AddHorizontalRule();
-
-        mdb.AddHeader("Event Documentation");
-        mdb.AddParagraph(
-            $"Auto-generated documentation for the distributed events. Total events: {events.Length}");
+    private static void AddEvents(MarkdownBuilder mdb, ImmutableArray<EventData> events)
+    {
+        mdb.AddHeader("Events", 2);
 
         if (events.IsDefaultOrEmpty)
         {
-            mdb.AddParagraph("_No endpoints defined._");
+            mdb.AddParagraph("_No events defined._");
+            return;
         }
-        else
+
+        mdb.AddTable(
+            ["Event", "Deserialization key"],
+            events.Select(e => new[] { Link(e.TypeName), Code(e.EventType) }));
+
+        foreach (var @event in events)
         {
-            foreach (var @event in events)
-            {
-                if (@event == null) continue;
+            mdb.AddHeader(@event.TypeName, 3);
+            mdb.AddParagraph(
+                $"Key {Code(@event.EventType)}  \n" +
+                $"Type {Code(Readable(@event.FullTypeName))}");
+            AddProperties(mdb, @event.Properties, "{ get; }");
+        }
+    }
 
-                mdb.AddHeader(@event.TypeName, 3);
-                mdb.AddParagraph($"Full Type: `{@event.FullTypeName}` ");
-                mdb.AddParagraph($"Deserialization reference: `{@event.EventType}` ");
-
-                mdb.StartCodeBlock();
-                mdb.AddLine($"// Structure of {@event.TypeName}");
-
-                foreach (var member in @event.Properties)
-                {
-                    mdb.AddLine($"public {member.Type} {member.Name} " + "{ get; }");
-                }
-
-                mdb.EndCodeBlock();
-            }
+    private static void AddProperties(MarkdownBuilder mdb, ImmutableArray<FieldData> properties, string accessors)
+    {
+        if (properties.IsDefaultOrEmpty)
+        {
+            mdb.AddParagraph("_No properties._");
+            return;
         }
 
-        return mdb.ToString();
+        mdb.StartCodeBlock();
+        foreach (var property in properties)
+            mdb.AddRawLine($"public {property.Type} {property.Name} {accessors}");
+        mdb.EndCodeBlock();
     }
+
+    private static string Readable(string typeName) => typeName.Replace("global::", "");
+
+    private static string Code(string text) => $"`{text}`";
+
+    private static string Link(string typeName) => $"[{typeName}](#{typeName.ToLowerInvariant()})";
 }
