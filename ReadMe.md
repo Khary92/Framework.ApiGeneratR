@@ -98,8 +98,6 @@ messages, unread counters and new users arrive in real time.
 
 All data is kept in memory and resets when the containers restart.
 
-To run it without Docker, start `Core.Host` (port `8080`) and `Presentation.Web` with the .NET 11 SDK.
-
 ## Use It in Your Solution
 
 1. Copy the `ApiGeneratR` project into your solution and reference it as an analyzer.
